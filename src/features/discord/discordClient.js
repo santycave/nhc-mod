@@ -2,25 +2,28 @@
 // activity to show. Discord may be opened or closed at any time: while the presence is on, the
 // client keeps trying to reach it, waiting longer after every failed try.
 import { OP, createFrameDecoder, encodeFrame, ipcPaths } from "./ipc.js";
-import { isValidClientId } from "./activity.js";
 
+// NHCmod's Discord application: Discord shows its name on the profile ("Playing ...") and has the
+// images the activity can use by key (the "logo" Art Asset).
+export const DISCORD_CLIENT_ID = "1584928135206666372";
 // Discord takes about 5 activity updates every 20 seconds: never send them more often than this.
 export const MIN_UPDATE_MS = 4000;
 const RETRY_MS = [5000, 10000, 20000, 40000, 60000];
 const INVALID_CLIENT_ID = 4000; // close code Discord answers a handshake with an unknown application
 
-// status.code: "off", "no-id" (on but without an application ID), "invalid-id", "connecting",
+// status.code: "off", "invalid-id" (Discord does not know the application), "connecting",
 // "not-found" (Discord is not running, or not reachable), "connected" (with status.user) or
 // "error" (status.message). A connected status may carry `error`: Discord refused the last activity.
 //
 // net: Node's net module; platform/env: process.platform and process.env (where the IPC socket
-// is); pid: this process, which Discord links the activity to. timers/now: for tests.
-export function createDiscordClient({ net, platform, env, pid = null, timers = globalThis, now = () => Date.now() }) {
-  let config = { enabled: false, clientId: "" };
+// is); pid: this process, which Discord links the activity to. fs/uid: Node's fs and this user's
+// id, to skip sockets someone else made (Linux, macOS); timers/now: for tests.
+export function createDiscordClient({ net, fs = null, uid = null, platform, env, pid = null, timers = globalThis, now = () => Date.now() }) {
+  let enabled = false;
   let socket = null; // the connected socket (also during the handshake)
   let ready = false; // Discord answered the handshake: activities can be sent
   let generation = 0; // bumped on every new connection: events of older sockets are ignored
-  let blocked = false; // Discord refused the application ID: no retries until it changes
+  let blocked = false; // Discord refused the application: no retries until the presence is turned off and on
   let retryTimer = null;
   let retryIndex = 0;
   let wanted = null; // the activity to show, null for none
@@ -66,7 +69,7 @@ export function createDiscordClient({ net, platform, env, pid = null, timers = g
   function scheduleRetry() {
     timers.clearTimeout(retryTimer);
     retryTimer = null;
-    if (!config.enabled || blocked) return;
+    if (!enabled || blocked) return;
     const delay = RETRY_MS[Math.min(retryIndex++, RETRY_MS.length - 1)];
     retryTimer = timers.setTimeout(connect, delay);
   }
@@ -125,7 +128,8 @@ export function createDiscordClient({ net, platform, env, pid = null, timers = g
 
   function attach(connected, gen) {
     socket = connected;
-    const decode = createFrameDecoder((frame) => onFrame(frame, gen));
+    // Not Discord (a frame far bigger than Discord sends): drop the connection.
+    const decode = createFrameDecoder((frame) => onFrame(frame, gen), () => connected.destroy());
     connected.on("data", (chunk) => {
       if (gen === generation) decode(chunk);
     });
@@ -138,7 +142,16 @@ export function createDiscordClient({ net, platform, env, pid = null, timers = g
       if (!blocked && status.code !== "error") setStatus({ code: "not-found" });
       scheduleRetry();
     });
-    write(OP.HANDSHAKE, { v: 1, client_id: config.clientId });
+    write(OP.HANDSHAKE, { v: 1, client_id: DISCORD_CLIENT_ID });
+  }
+
+  function ownedByMe(file) {
+    if (platform === "win32" || !fs || uid == null) return true;
+    try {
+      return fs.statSync(file).uid === uid;
+    } catch {
+      return false; // not there: nothing to connect to
+    }
   }
 
   // Tries every place Discord may listen at, one after the other.
@@ -146,7 +159,7 @@ export function createDiscordClient({ net, platform, env, pid = null, timers = g
     timers.clearTimeout(retryTimer);
     retryTimer = null;
     closeSocket();
-    if (!config.enabled || blocked) return;
+    if (!enabled || blocked) return;
     const gen = generation;
     const paths = ipcPaths(platform, env);
     if (status.code !== "not-found") setStatus({ code: "connecting" });
@@ -155,6 +168,12 @@ export function createDiscordClient({ net, platform, env, pid = null, timers = g
       if (i >= paths.length) {
         setStatus({ code: "not-found" });
         scheduleRetry();
+        return;
+      }
+      // In a shared folder like /tmp, another user of the computer could make a socket where
+      // Discord's goes and read the presence: only this user's are used.
+      if (!ownedByMe(paths[i])) {
+        tryPath(i + 1);
         return;
       }
       let candidate;
@@ -180,27 +199,19 @@ export function createDiscordClient({ net, platform, env, pid = null, timers = g
   }
 
   return {
-    // { enabled, clientId }: connects, reconnects with another application or disconnects (which
-    // also removes the activity from the profile).
-    configure({ enabled, clientId } = {}) {
-      const next = { enabled: !!enabled, clientId: String(clientId ?? "").trim() };
-      if (next.enabled === config.enabled && next.clientId === config.clientId) return;
-      config = next;
+    // { enabled }: connects, or disconnects (which also removes the activity from the profile).
+    configure({ enabled: on } = {}) {
+      if (!!on === enabled) return;
+      enabled = !!on;
       blocked = false;
       retryIndex = 0;
       timers.clearTimeout(retryTimer);
       retryTimer = null;
-      if (!next.enabled) {
+      if (enabled) {
+        connect();
+      } else {
         closeSocket();
         setStatus({ code: "off" });
-      } else if (!next.clientId) {
-        closeSocket();
-        setStatus({ code: "no-id" });
-      } else if (!isValidClientId(next.clientId)) {
-        closeSocket();
-        setStatus({ code: "invalid-id" });
-      } else {
-        connect();
       }
     },
     // The activity to show (built by buildActivity), or null for none.
@@ -214,7 +225,7 @@ export function createDiscordClient({ net, platform, env, pid = null, timers = g
       return () => listeners.delete(listener);
     },
     destroy() {
-      config = { enabled: false, clientId: "" };
+      enabled = false;
       timers.clearTimeout(retryTimer);
       retryTimer = null;
       closeSocket();

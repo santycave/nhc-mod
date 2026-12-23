@@ -6,20 +6,37 @@ import { t } from "../../i18n/index.js";
 
 export const DISCORD_DEFAULTS = playerDefaultValues.discord;
 
-const TEXT_SETTINGS = ["clientId", "largeImage", "largeText", "smallImage", "smallText", "details", "state"];
+// The image Discord shows next to the activity: NHCmod's logo (an Art Asset of NHCmod's Discord
+// application), unless the player gives a link to an image of their own.
+export const DEFAULT_LARGE_IMAGE = "logo";
+const LARGE_IMAGE_TEXT = "NHCmod";
+// Discord refuses the whole activity when an image link is longer than this.
+export const MAX_IMAGE_URL = 256;
+
 const SWITCH_SETTINGS = ["enabled", "showRoomName", "showPlayers", "showElapsed", "showScore", "showJoinButton"];
 
-// Always a complete settings object, whatever was saved before.
+// A link Discord can show as the large image: https, no spaces, at most MAX_IMAGE_URL characters.
+export function isValidImageUrl(value) {
+  if (typeof value !== "string" || value.length > MAX_IMAGE_URL || !/^https:\/\/\S+$/i.test(value)) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+// Always a complete settings object, whatever was saved before. Older versions also saved an
+// application ID, images of that application with their texts, and the texts shown in a room
+// (clientId, smallImage, smallText, largeText, details, state): those are ignored, and so is an old
+// largeImage that is not a link (an asset key of the player's own application).
 export function normalizeDiscordSettings(value) {
   const v = value && typeof value === "object" ? value : {};
   const settings = {};
-  for (const key of TEXT_SETTINGS) settings[key] = typeof v[key] === "string" ? v[key].trim() : DISCORD_DEFAULTS[key];
   for (const key of SWITCH_SETTINGS) settings[key] = typeof v[key] === "boolean" ? v[key] : DISCORD_DEFAULTS[key];
+  const largeImage = typeof v.largeImage === "string" ? v.largeImage.trim() : "";
+  settings.largeImage = isValidImageUrl(largeImage) ? largeImage : "";
   return settings;
 }
-
-// A Discord application ID is a snowflake: a number of 17 to 20 digits.
-export const isValidClientId = (id) => typeof id === "string" && /^\d{15,22}$/.test(id.trim());
 
 export const roomLink = (roomId) => `https://www.haxball.com/play?c=${encodeURIComponent(roomId)}`;
 
@@ -59,11 +76,6 @@ export function describeRoom(room, roomInfo, joinedAt) {
   };
 }
 
-// Fills {room}, {players}, {max}, {score} and {status} in a text written by the player.
-export function fillPlaceholders(text, values) {
-  return String(text ?? "").replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
-}
-
 const MAX_TEXT = 128;
 // Discord refuses texts shorter than 2 characters or longer than 128: those are left out or cut.
 function fitText(value) {
@@ -91,21 +103,11 @@ export function buildActivity(presence, rawSettings) {
 
   if (room) {
     start = room.joinedAt ?? start;
-    const status = roomStatus(room);
-    const score = room.score ? `${room.score.red} - ${room.score.blue}` : "";
-    const values = {
-      room: settings.showRoomName && room.name ? room.name : t("a room"),
-      players: room.players,
-      max: room.max ?? "?",
-      score,
-      status,
-    };
-    const stateParts = [status];
+    const stateParts = [roomStatus(room)];
     if (settings.showScore && room.score) stateParts.push(t("Red {red} - {blue} Blue", room.score));
     if (settings.showPlayers && !room.max) stateParts.push(t("{count} players", { count: room.players }));
-    activity.details = fitText(settings.details && fillPlaceholders(settings.details, values))
-      ?? fitText(settings.showRoomName && room.name ? room.name : t("In a room"));
-    activity.state = fitText(settings.state && fillPlaceholders(settings.state, values)) ?? fitText(stateParts.join(" · "));
+    activity.details = fitText(settings.showRoomName && room.name ? room.name : t("In a room"));
+    activity.state = fitText(stateParts.join(" · "));
     if (settings.showPlayers && room.max) {
       const players = Math.max(1, room.players);
       activity.party = {
@@ -122,18 +124,8 @@ export function buildActivity(presence, rawSettings) {
 
   if (settings.showElapsed && Number.isFinite(start)) activity.timestamps = { start: Math.round(start) };
 
-  const assets = {};
-  if (settings.largeImage) {
-    assets.large_image = settings.largeImage;
-    const text = fitText(settings.largeText);
-    if (text) assets.large_text = text;
-  }
-  if (settings.smallImage) {
-    assets.small_image = settings.smallImage;
-    const text = fitText(settings.smallText);
-    if (text) assets.small_text = text;
-  }
-  if (Object.keys(assets).length) activity.assets = assets;
+  // Always an image: Discord does not reliably show the application's icon by itself.
+  activity.assets = { large_image: settings.largeImage || DEFAULT_LARGE_IMAGE, large_text: LARGE_IMAGE_TEXT };
 
   for (const key of Object.keys(activity)) if (activity[key] === undefined) delete activity[key];
   return activity;

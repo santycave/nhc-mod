@@ -33,6 +33,8 @@ export function getDiscordClient() {
     const req = window.require ?? window.nw?.require;
     client = createDiscordClient({
       net: req("net"),
+      fs: req("fs"),
+      uid: window.process?.getuid?.() ?? null,
       platform: window.process?.platform,
       env: window.process?.env ?? {},
       pid: window.process?.pid ?? null,

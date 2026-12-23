@@ -8,6 +8,7 @@ import playerDefaultValues from "../../hooks/PlayerDataDefaultValues";
 import { getSupportedResolutions } from "../../utils/screenResolution";
 import { NATIVE, normalizeDisplayMode, resolutionChoices } from "../../utils/resolutions.js";
 import { groupChanger } from "./settingChanges.js";
+import { useMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
 import { t, useT } from "../../i18n/index.js";
 
 const defaults = playerDefaultValues.renderer;
@@ -56,6 +57,7 @@ function useResolutionLists() {
 export default function DisplayContent({ player, setPlayerField, roomRef }) {
   useT();
   const renderer = player.renderer;
+  const monitor = useMonitorRefreshRate();
   const rendererChanged = groupChanger(player, setPlayerField, "renderer", roomRef);
   const [notice, setNotice] = useState(null);
   const noticeTimerRef = useRef(null);
@@ -138,14 +140,32 @@ export default function DisplayContent({ player, setPlayerField, roomRef }) {
       />
 
       <div className="settings-group-title">{t("Performance")}</div>
-      <NumericInput
-        title={t("FPS Limit (0 = unlimited)")}
-        min={0}
-        max={1000}
-        value={renderer.targetFPS ?? defaults.targetFPS}
-        defaultValue={defaults.targetFPS}
-        onChange={(value) => rendererChanged("targetFPS", value)}
+      <SelectOption
+        title={t("FPS limit")}
+        value={renderer.fpsLimit ?? defaults.fpsLimit}
+        options={[
+          {
+            label: monitor.detected
+              ? t("Monitor refresh rate ({hz} Hz)", { hz: monitor.hz })
+              : t("Monitor refresh rate (unknown, {hz})", { hz: monitor.hz }),
+            value: "monitor",
+          },
+          { label: t("Unlimited"), value: "unlimited" },
+          { label: t("Custom"), value: "custom" },
+        ]}
+        defaultValue={defaults.fpsLimit}
+        onChange={(value) => rendererChanged("fpsLimit", value)}
       />
+      {renderer.fpsLimit === "custom" && (
+        <NumericInput
+          title={t("Custom FPS limit (0 = unlimited)")}
+          min={0}
+          max={1000}
+          value={renderer.targetFPS ?? defaults.targetFPS}
+          defaultValue={defaults.targetFPS}
+          onChange={(value) => rendererChanged("targetFPS", value)}
+        />
+      )}
       <Toggle
         title={t("Use WebGPU")}
         value={renderer.webGPU}
@@ -154,7 +174,7 @@ export default function DisplayContent({ player, setPlayerField, roomRef }) {
       />
       <Toggle
         title={t("Immediate render")}
-        help={t("This setting reduces input lag when your FPS are capped (FPS Limit > 0), by rendering immediately on input instead of waiting for the next scheduled frame. Has no effect if you play uncapped. Not recommended above ~100 FPS, since forcing extra renders can break frame pacing and cause stutter.")}
+        help={t("Draws a frame as soon as you press a game key, instead of waiting for the next one of the FPS limit, so the key reaches the screen sooner (about half a frame). It helps at 144 and 240 Hz too. With a limit far below your monitor's rate the extra frames make the motion less even. No effect without an FPS limit.")}
         value={renderer.immediateRender ?? defaults.immediateRender}
         defaultValue={defaults.immediateRender}
         onChange={(value) => rendererChanged("immediateRender", value)}

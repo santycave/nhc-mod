@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { usePlayerData } from '../../hooks/usePlayerData';
-import haxballImage from '../../assets/images/haxball.png';
 import { useNavigate } from "react-router-dom";
 import { t, useT } from "../../i18n/index.js";
 import Popup from "../../components/Popup.jsx";
@@ -37,7 +36,6 @@ export default function NameForm() {
 
   return (
     <div className="choose-nickname-view">
-      <img src={haxballImage}></img>
       <div className="dialog">
         <h1>{t("Choose nickname")}</h1>
         {profiles.list.length > 0 && (

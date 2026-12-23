@@ -1,5 +1,5 @@
 // Where clips go: a folder on desktop (NW.js has Node's fs), a download elsewhere (Android saves
-// downloads in Download/Node Haxball Client, see platform/android/downloads.js).
+// downloads in Download/NHCmod, see platform/android/downloads.js).
 import { downloadFile } from "../../utils/downloadFile.js";
 
 export const CLIP_EXTENSION = ".hbr2";
@@ -62,8 +62,9 @@ function changed() {
 // The clip files, with Node's modules (`node`, as getNodeModules returns them) or without
 // (then clips are downloaded and there is no folder to list).
 export function createClipStore(node = getNodeModules()) {
-  // Documents/Haxball Clips: where clips go until the player picks another folder.
-  const defaultFolder = () => (node ? node.path.join(node.os.homedir(), "Documents", "Haxball Clips") : null);
+  // Documents/NHCmod Clips: where clips go until the player picks another folder. (It was
+  // "Haxball Clips": the first start of NHCmod copies that folder here, updater/legacyData.js.)
+  const defaultFolder = () => (node ? node.path.join(node.os.homedir(), "Documents", "NHCmod Clips") : null);
   // The folder a setting names. One that is not a full path (a broken setting, e.g. the
   // "C:\fakepath\..." a file input may give) is not used: clips go to the default folder then.
   const folderOf = (setting) => {

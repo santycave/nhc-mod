@@ -19,8 +19,8 @@ export default function DiscordPresenceHost() {
   const sinceRef = useRef({ screen: null, at: 0 });
 
   useEffect(() => {
-    client?.configure({ enabled: settings.enabled, clientId: settings.clientId });
-  }, [client, settings.enabled, settings.clientId]);
+    client?.configure({ enabled: settings.enabled });
+  }, [client, settings.enabled]);
 
   useEffect(() => {
     if (!client) return;

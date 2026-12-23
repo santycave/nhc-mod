@@ -1,5 +1,17 @@
-/* In-game HUD layout (src/features/game/hudLayout.js). The classic layout adds nothing here: these
+/* In-game HUD layout (src/features/game/hudLayout.js). The classic top bar adds nothing here: these
    rules only apply once the player moves, resizes or hides the scoreboard or the timer. */
+
+/* The stats box (statsView.js): HaxBall's .stats-view (game.css) over the game area, where the HUD
+   layout puts it (the bottom-left corner by default). Never in the way of clicks or touches. */
+.game-state-view>.stats-view-container {
+    position: absolute;
+    pointer-events: none
+}
+
+/* 10 px wider than HaxBall's: room for "Input lag: 9.9 ms" and "Packet loss: 12%" */
+.game-state-view>.stats-view-container>.stats-view {
+    width: 110px
+}
 
 /* A scoreboard or timer out of the top bar is placed over the whole game area */
 .game-state-view .bar-container.hud-free {
@@ -102,8 +114,9 @@
     color: var(--text-primary)
 }
 
-/* Hidden elements stay in the editor, faded (texts: in their own style), so they can still be placed */
-.hud-editor .bar>.hud-editable.hud-hidden>* {
+/* Hidden elements stay in the editor, faded, so they can still be placed */
+.hud-editor .bar>.hud-editable.hud-hidden>*,
+.hud-editor .stats-view-container.hud-hidden>.stats-view {
     opacity: .35
 }
 
@@ -117,30 +130,14 @@
     background: none !important
 }
 
-.hud-editor .bar>.hud-editable.ghost>*,
-.hud-editor .hud-edit-text.ghost>.hud-edit-content {
+.hud-editor .bar>.hud-editable.ghost>* {
     visibility: hidden
 }
 
-/* The renderer's texts, drawn as it draws them */
-.hud-editor .hud-edit-text {
-    position: absolute
-}
-
-.hud-editor .hud-edit-content {
-    display: flex;
-    flex-direction: column;
-    font-family: sans-serif;
-    font-weight: bold;
-    line-height: 1.2;
-    white-space: pre;
-    -webkit-text-stroke: 3px #000;
-    paint-order: stroke fill
-}
-
-.hud-editor .hud-net-bars {
-    display: block;
-    background-color: rgba(0, 0, 0, .35)
+/* The game's stats box hides while the editor is open: the editor's, with sample values, takes its
+   place (its lines only show once measured, so it may not match the sample's size) */
+body.hud-editing .game-view .stats-view-container {
+    visibility: hidden
 }
 
 /* Snap lines */

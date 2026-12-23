@@ -10,7 +10,7 @@ import kickUrl from "../../assets/sounds/kick.ogg";
 import leaveUrl from "../../assets/sounds/leave.ogg";
 import { SOUND_NAMES, normalizeSoundSettings, soundGains, withMasterChange, withSoundChange } from "./soundSettings.js";
 import { loadSoundBlob } from "./soundStore.js";
-import { crowdTarget, stepCrowd } from "./crowd.js";
+import { CROWD_SILENT, crowdCutoff, crowdRate, crowdTarget, stepCrowd } from "./crowd.js";
 
 export const DEFAULT_SOUND_URLS = {
   goal: goalUrl,
@@ -92,9 +92,16 @@ export function createSoundEngine({ preload = true } = {}) {
     ctx.decodeAudioData(arrayBuffer, resolve, reject)?.catch?.(() => {});
   });
 
-  // Crowd ambience: a looping source whose level follows the game (crowd.js), then the crowd gain.
+  // Crowd ambience: a looping source whose level follows the game (crowd.js), through a low-pass
+  // filter that opens up as it gets louder, then the crowd gain. The source's playback rate also
+  // rises a little with the level.
+  const crowdFilter = ctx.createBiquadFilter();
+  crowdFilter.type = "lowpass";
+  crowdFilter.Q.value = 0; // no resonance
+  crowdFilter.frequency.value = crowdCutoff(0);
   const crowdLevel = ctx.createGain();
   crowdLevel.gain.value = 0;
+  crowdFilter.connect(crowdLevel);
   crowdLevel.connect(channels.crowd);
   let crowdSource = null;
   let crowdTimer = null;
@@ -119,8 +126,10 @@ export function createSoundEngine({ preload = true } = {}) {
     crowdSource = ctx.createBufferSource();
     crowdSource.buffer = buffers.crowd;
     crowdSource.loop = true;
-    crowdSource.connect(crowdLevel);
-    crowdSource.start();
+    crowdSource.playbackRate.value = crowdRate(level);
+    crowdSource.connect(crowdFilter);
+    // From anywhere in the loop, so the crowd does not start the same way every time.
+    crowdSource.start(0, Math.random() * buffers.crowd.duration);
   };
 
   // Loads the buffer of a sound: the file `ref`, or the default sound (also when the file is gone).
@@ -201,19 +210,24 @@ export function createSoundEngine({ preload = true } = {}) {
       } catch {
         // the room is gone
       }
+      const seconds = (now - last) / 1000;
       const target = crowdTarget(gameState);
-      level = stepCrowd(level, target, (now - last) / 1000);
+      level = stepCrowd(level, target, seconds);
       last = now;
-      // No loop running while it cannot be heard (no game, crowd or all sounds off).
-      const audible = gains.master * gains.sounds.crowd > 0 && (target > 0 || level > 0.005);
-      if (!audible) {
+      // No loop running while it cannot be heard (no game, silence, crowd or all sounds off).
+      if (!(gains.master * gains.sounds.crowd > 0) || Math.max(target, level) < CROWD_SILENT) {
         stopCrowdLoop();
-        level = target > 0 ? level : 0;
         return;
       }
       startCrowdLoop();
-      // Glides to the new level during the tick instead of jumping (which would click).
-      crowdLevel.gain.setTargetAtTime(level, ctx.currentTime, CROWD_TICK_MS / 1000 / 3);
+      if (!crowdSource) return; // still loading
+      // Glides to the new level during the tick instead of jumping (which would click), also when
+      // the timer runs late (a background window).
+      const at = ctx.currentTime;
+      const glide = Math.min(0.5, Math.max(CROWD_TICK_MS / 1000, seconds) / 3);
+      crowdLevel.gain.setTargetAtTime(level, at, glide);
+      crowdFilter.frequency.setTargetAtTime(crowdCutoff(level), at, glide);
+      crowdSource.playbackRate.setTargetAtTime(crowdRate(level), at, glide);
     }, CROWD_TICK_MS);
     const timer = crowdTimer;
     return () => {

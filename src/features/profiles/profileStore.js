@@ -68,6 +68,11 @@ export function parseProfileFile(text) {
   const data = copy(file.data);
   // A broken key would only make joining rooms fail later: drop it (a new one is made when needed).
   if (data.authKey != null && !isAuthKey(data.authKey)) data.authKey = null;
+  // A clips folder on another computer (\\server\share): Windows would send it the player's login
+  // the moment the clips are listed or saved. Clips go to the default folder instead.
+  if (isPlainObject(data.clips) && typeof data.clips.folder === "string" && /^\s*[\\/]{2}/.test(data.clips.folder)) {
+    data.clips = { ...data.clips, folder: "" };
+  }
   return {
     name: cleanProfileName(file.name),
     createdAt: Number.isFinite(file.createdAt) ? file.createdAt : null,

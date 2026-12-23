@@ -22,7 +22,7 @@ function soundLabel(name) {
 
 function soundHelp(name) {
   if (name === "highlight") return t("When someone mentions you in the chat (@your_name)");
-  if (name === "crowd") return t("Crowd ambience during games: louder near the goals, cheers on goals");
+  if (name === "crowd") return t("Crowd ambience during games: silent in midfield, louder as the ball nears a goal, cheers on goals");
   return undefined;
 }
 

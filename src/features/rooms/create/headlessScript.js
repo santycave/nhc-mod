@@ -285,7 +285,7 @@ export function createHeadlessScript(code, API, options = {}) {
   const plugin = Object.create(API.Plugin.prototype);
   API.Plugin.call(plugin, SCRIPT_PLUGIN_NAME, true, {
     version: "1.0",
-    author: "node-haxball-client",
+    author: "NHCmod",
     description: "Runs the room's Headless API script.",
     allowFlags: API.AllowFlags?.CreateRoom,
   });

@@ -109,8 +109,9 @@ export function getScreen() {
   return screen;
 }
 
-// Called by the game screen after every rendered frame: FPS, and input lag as the HUD measures it
-// (average time from a key or mouse press to the next frame, over 10 presses).
+// Called by the game screen after every rendered frame: FPS, and input lag as the stats box
+// measures it (average time from a key or mouse press to the frame that includes it being drawn,
+// over 10 presses).
 export function frameRendered(now, lastInputTime) {
   const c = statsCounters;
   if (c.since === null) c.since = now; // frames are counted after this one
@@ -437,8 +438,9 @@ function createApp(name, getVariables) {
       return app.addHotkey(keys, null, { block: true });
     },
 
-    // Hides the client's FPS, input lag and network HUD while the plugin wants it hidden (the
-    // player's settings are not changed). Returns a function that shows it again.
+    // Hides the client's stats box (ping, FPS, input lag, packet loss, network graph) while the
+    // plugin wants it hidden (the player's settings are not changed). Returns a function that
+    // shows it again.
     hideHud() {
       const token = {};
       hudHiders.add(token);

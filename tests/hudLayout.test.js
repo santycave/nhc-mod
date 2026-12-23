@@ -6,44 +6,39 @@ import {
   MAX_SCALE,
   MIN_OPACITY,
   MIN_SCALE,
+  STATS_TOGGLES,
   anchorForBox,
   defaultHudLayout,
   hudAnchorPoint,
   hudBarPlacement,
+  hudFreeStyle,
   hudToggles,
-  hudViewSize,
   normalizeHudElement,
   placeHudBox,
+  resetHudElement,
   resetHudLayout,
   resolveHudLayout,
   savedHudLayout,
+  setStatsToggles,
   snapHudBox,
   updateSavedHudElement,
 } from '../src/features/game/hudLayout.js';
 
-// The renderer places its texts at stage-local (point - view/2): what it did before the HUD layout.
-const stagePosition = (item, width, height) => {
-  const point = hudAnchorPoint(item, width, height);
-  return { x: point.x - width / 2, y: point.y - height / 2 };
-};
+const ALL_ON = { showNetGraph: true, showFPS: true, showInputLag: true, showPacketLoss: true };
 
-test('the default layout puts the HUD texts where the renderer always had them', () => {
-  const layout = defaultHudLayout();
+test('the default stats box is HaxBall\'s: bottom left, every line on', () => {
+  const { stats } = defaultHudLayout();
+  assert.deepEqual(stats, { visible: true, anchor: 'bottom-left', x: 0, y: 0, scale: 1, opacity: 1, ...ALL_ON });
+  assert.deepEqual(STATS_TOGGLES, ['showNetGraph', 'showFPS', 'showInputLag', 'showPacketLoss']);
   for (const [width, height] of [[1920, 1080], [1280, 720], [800, 600]]) {
-    assert.deepEqual(stagePosition(layout.fps, width, height), { x: -width / 2 + 20, y: -height / 2 + 20 });
-    assert.deepEqual(stagePosition(layout.inputLag, width, height), { x: -width / 2 + 20, y: -height / 2 + 40 });
-    assert.deepEqual(stagePosition(layout.netGraph, width, height), { x: -width / 2 + 20, y: -height / 2 + 60 });
-    assert.deepEqual(stagePosition(layout.packetLoss, width, height), { x: -width / 2 + 20, y: -height / 2 + 124 });
+    assert.deepEqual(hudAnchorPoint(stats, width, height), { x: 0, y: height, ax: 0, ay: 1 });
   }
-  for (const id of ['fps', 'inputLag', 'netGraph', 'packetLoss']) {
-    assert.equal(layout[id].scale, 1);
-    assert.equal(layout[id].opacity, 1);
-    assert.equal(layout[id].anchor, 'top-left');
-  }
-  assert.equal(layout.fps.color, '#00ff00');
-  assert.equal(layout.inputLag.color, '#ffff00');
-  assert.equal(layout.netGraph.color, null); // colored by ping, as before
-  assert.equal(layout.packetLoss.visible, false); // the renderer never showed it
+  assert.deepEqual(hudFreeStyle(stats), {
+    left: 'clamp(0px, calc(0% + 0px), 100%)',
+    top: 'clamp(0px, calc(100% + 0px), 100%)',
+    transform: 'translate(0%, -100%) scale(1)',
+    transformOrigin: '0% 100%',
+  });
 });
 
 test('the default scoreboard and timer stay in the classic bar without any style', () => {
@@ -58,34 +53,60 @@ test('the default scoreboard and timer stay in the classic bar without any style
   assert.deepEqual(placement.timer, { free: false, style: {} });
 });
 
-test('players from before the HUD layout keep their toggles (migration)', () => {
-  const layout = resolveHudLayout(undefined, { showFPS: false, showInputLag: true, showNetGraph: false });
-  assert.equal(layout.fps.visible, false);
-  assert.equal(layout.inputLag.visible, true);
-  assert.equal(layout.netGraph.visible, false);
-  assert.equal(layout.scoreboard.visible, true);
-  // The toggles win over a visibility saved in the layout itself.
-  const saved = { elements: { fps: { visible: true, x: 50 } } };
-  assert.equal(resolveHudLayout(saved, { showFPS: false }).fps.visible, false);
-  assert.equal(resolveHudLayout(saved, { showFPS: false }).fps.x, 50);
+test('the lines of the stats box follow the renderer toggles, and the box shows while any is on', () => {
+  const layout = resolveHudLayout(undefined, { showFPS: false, showInputLag: true, showNetGraph: false, showPacketLoss: false });
+  assert.deepEqual(
+    [layout.stats.showNetGraph, layout.stats.showFPS, layout.stats.showInputLag, layout.stats.showPacketLoss, layout.stats.visible],
+    [false, false, true, false, true],
+  );
+  const none = resolveHudLayout(undefined, { showFPS: false, showInputLag: false, showNetGraph: false, showPacketLoss: false });
+  assert.equal(none.stats.visible, false);
+  assert.equal(none.scoreboard.visible, true);
+  // Players from before packet loss had a toggle keep the others; the new one is on.
+  const older = resolveHudLayout(undefined, { showFPS: false, showInputLag: false, showNetGraph: false });
+  assert.equal(older.stats.showPacketLoss, true);
+  assert.equal(older.stats.visible, true);
+  // The toggles win over anything saved in the layout itself.
+  const saved = { elements: { stats: { visible: true, showFPS: true, x: 50 } } };
+  assert.equal(resolveHudLayout(saved, { showFPS: false }).stats.showFPS, false);
+  assert.equal(resolveHudLayout(saved, { showFPS: false }).stats.x, 50);
   // Without toggles the defaults apply.
   assert.deepEqual(resolveHudLayout(null, null), defaultHudLayout());
   assert.deepEqual(resolveHudLayout({}, {}), defaultHudLayout());
 });
 
+test('HUDs saved before the stats box keep working: the old renderer texts are ignored', () => {
+  const old = {
+    elements: {
+      scoreboard: { inBar: false, anchor: 'top-left', x: 12, y: 8 },
+      fps: { visible: true, anchor: 'top-right', x: -20, y: 20, scale: 2, opacity: 0.5, color: '#00ff00' },
+      inputLag: { visible: true, anchor: 'top-left', x: 20, y: 40, scale: 1, opacity: 1, color: '#ffff00' },
+      netGraph: { visible: true, anchor: 'center', x: 0, y: 0, scale: 1, opacity: 1, color: null },
+      packetLoss: { visible: false, anchor: 'top-left', x: 20, y: 124, scale: 1, opacity: 1, color: null },
+    },
+  };
+  const layout = resolveHudLayout(old, ALL_ON);
+  assert.deepEqual(Object.keys(layout), HUD_ELEMENTS);
+  assert.deepEqual(layout.stats, defaultHudLayout().stats);
+  assert.deepEqual([layout.scoreboard.anchor, layout.scoreboard.x, layout.scoreboard.inBar], ['top-left', 12, false]);
+  // Saving again drops them; so does changing one element from the settings.
+  assert.deepEqual(Object.keys(savedHudLayout(layout).elements), HUD_ELEMENTS);
+  const updated = updateSavedHudElement(old, 'timer', { visible: false });
+  assert.deepEqual(Object.keys(updated.elements), ['scoreboard', 'timer']);
+  assert.equal(updated.elements.scoreboard.x, 12);
+});
+
 test('saved data is normalized: bad values fall back to defaults, numbers are clamped', () => {
   const defaults = defaultHudLayout();
-  const fps = normalizeHudElement('fps', { anchor: 'middle', x: 'a', y: 1e9, scale: 99, opacity: -1, color: 'green', visible: 1 });
-  assert.deepEqual(fps, { ...defaults.fps, y: MAX_OFFSET, scale: MAX_SCALE, opacity: MIN_OPACITY });
-  assert.equal(normalizeHudElement('fps', { scale: 0.01 }).scale, MIN_SCALE);
-  assert.equal(normalizeHudElement('fps', { x: NaN }).x, defaults.fps.x);
-  assert.equal(normalizeHudElement('fps', { color: '#ABC' }).color, '#aabbcc');
-  assert.equal(normalizeHudElement('fps', { color: null }).color, '#00ff00'); // only quality texts can be automatic
-  assert.equal(normalizeHudElement('netGraph', { color: null }).color, null);
-  assert.equal(normalizeHudElement('netGraph', { color: '#123456' }).color, '#123456');
+  const stats = normalizeHudElement('stats', { anchor: 'middle', x: 'a', y: 1e9, scale: 99, opacity: -1, visible: 1, showFPS: 'no' });
+  assert.deepEqual(stats, { ...defaults.stats, y: MAX_OFFSET, scale: MAX_SCALE, opacity: MIN_OPACITY });
+  assert.equal(normalizeHudElement('stats', { scale: 0.01 }).scale, MIN_SCALE);
+  assert.equal(normalizeHudElement('stats', { x: NaN }).x, defaults.stats.x);
   assert.equal(normalizeHudElement('scoreboard', { inBar: 'yes' }).inBar, true);
   assert.equal('color' in normalizeHudElement('scoreboard', { color: '#fff' }), false);
-  assert.equal('inBar' in normalizeHudElement('fps', { inBar: true }), false);
+  assert.equal('color' in normalizeHudElement('stats', { color: '#fff' }), false);
+  assert.equal('inBar' in normalizeHudElement('stats', { inBar: true }), false);
+  assert.equal('showFPS' in normalizeHudElement('timer', { showFPS: true }), false);
   assert.deepEqual(normalizeHudElement('timer', 'nonsense'), defaults.timer);
   const layout = resolveHudLayout({ elements: [1, 2] }, {});
   assert.deepEqual(layout, defaults);
@@ -109,9 +130,10 @@ test('placing a dragged box picks the anchor of its third of the view and keeps 
   const box = { left: 1800, top: 1000, width: 100, height: 40 };
   assert.equal(anchorForBox(box, 1920, 1080), 'bottom-right');
   assert.equal(anchorForBox({ left: 900, top: 10, width: 120, height: 30 }, 1920, 1080), 'top');
-  const placed = placeHudBox(defaultHudLayout().fps, box, 1920, 1080);
+  const placed = placeHudBox(defaultHudLayout().stats, box, 1920, 1080);
   assert.equal(placed.anchor, 'bottom-right');
   assert.deepEqual([placed.x, placed.y], [-20, -40]);
+  assert.equal('inBar' in placed, false);
   // Its anchor point is the box's bottom-right corner.
   const point = hudAnchorPoint(placed, 1920, 1080);
   assert.deepEqual([point.x, point.y], [box.left + box.width, box.top + box.height]);
@@ -139,16 +161,16 @@ test('moved scoreboard and timer get anchored styles over the game area', () => 
   const placement = hudBarPlacement(layout);
   assert.equal(placement.free, true);
   assert.equal(placement.empty, false);
-  assert.deepEqual(placement.timer, {
-    free: true,
-    style: {
-      left: 'clamp(0px, calc(100% + -10px), 100%)',
-      top: 'clamp(0px, calc(100% + -20px), 100%)',
-      transform: 'translate(-100%, -100%) scale(1.5)',
-      transformOrigin: '100% 100%',
-      opacity: 0.5,
-    },
-  });
+  const style = {
+    left: 'clamp(0px, calc(100% + -10px), 100%)',
+    top: 'clamp(0px, calc(100% + -20px), 100%)',
+    transform: 'translate(-100%, -100%) scale(1.5)',
+    transformOrigin: '100% 100%',
+    opacity: 0.5,
+  };
+  assert.deepEqual(placement.timer, { free: true, style });
+  // The stats box is placed the same way.
+  assert.deepEqual(hudFreeStyle({ ...defaultHudLayout().stats, anchor: 'bottom-right', x: -10, y: -20, scale: 1.5, opacity: 0.5 }), style);
   // Alone in the bar, the scoreboard drops its gap to the timer.
   assert.deepEqual(placement.scoreboard.style, { marginRight: 0 });
 
@@ -162,35 +184,42 @@ test('moved scoreboard and timer get anchored styles over the game area', () => 
   assert.deepEqual(zoomed.scoreboard.style, { zoom: 2 });
 });
 
-test('the saved HUD leaves the visibility of the toggled texts to the renderer settings', () => {
-  const layout = resolveHudLayout(undefined, { showFPS: true, showInputLag: false, showNetGraph: true });
-  layout.packetLoss = { ...layout.packetLoss, visible: true };
+test('the saved HUD leaves the lines of the stats box to the renderer settings', () => {
+  const toggles = { showFPS: true, showInputLag: false, showNetGraph: true, showPacketLoss: false };
+  const layout = resolveHudLayout(undefined, toggles);
+  layout.timer = { ...layout.timer, visible: false };
   const saved = savedHudLayout(layout);
-  assert.equal('visible' in saved.elements.fps, false);
-  assert.equal('visible' in saved.elements.netGraph, false);
-  assert.equal(saved.elements.packetLoss.visible, true);
-  assert.deepEqual(hudToggles(layout), { showFPS: true, showInputLag: false, showNetGraph: true });
+  assert.deepEqual(Object.keys(saved.elements.stats).sort(), ['anchor', 'opacity', 'scale', 'x', 'y']);
+  assert.equal(saved.elements.timer.visible, false);
+  assert.deepEqual(hudToggles(layout), toggles);
   assert.deepEqual(resolveHudLayout(saved, hudToggles(layout)), layout);
 
-  const updated = updateSavedHudElement(saved, 'timer', { visible: false });
-  assert.equal(updated.elements.timer.visible, false);
+  const updated = updateSavedHudElement(saved, 'timer', { visible: true });
+  assert.equal(updated.elements.timer.visible, true);
   assert.equal(updated.elements.timer.anchor, saved.elements.timer.anchor);
   assert.deepEqual(updateSavedHudElement(undefined, 'scoreboard', { visible: false }), { elements: { scoreboard: { visible: false } } });
 });
 
-test('reset all restores the classic layout but keeps what is shown', () => {
-  const layout = defaultHudLayout();
-  layout.fps = { ...layout.fps, visible: false, anchor: 'center', scale: 2 };
-  layout.timer = { ...layout.timer, inBar: false };
-  const reset = resetHudLayout(layout);
-  assert.deepEqual(reset, { ...defaultHudLayout(), fps: { ...defaultHudLayout().fps, visible: false } });
+test('switching the lines of the stats box shows or hides the box', () => {
+  const { stats } = defaultHudLayout();
+  const fpsOnly = setStatsToggles(stats, { showNetGraph: false, showInputLag: false, showPacketLoss: false });
+  assert.deepEqual([fpsOnly.showFPS, fpsOnly.visible], [true, true]);
+  const none = setStatsToggles(fpsOnly, { showFPS: false, showNetGraph: 'yes' });
+  assert.deepEqual([none.showFPS, none.showNetGraph, none.visible], [false, false, false]);
+  assert.equal(setStatsToggles(none, { showPacketLoss: true }).visible, true);
 });
 
-test('the renderer view is the stretched resolution, or the game area', () => {
-  assert.deepEqual(hudViewSize({ resolution: 'native' }, 1920, 1080), { width: 1920, height: 1080 });
-  // The renderer resolution is stretched in a window and in fullscreen alike.
-  assert.deepEqual(hudViewSize({ resolution: '1280x720', displayMode: 'windowed' }, 1920, 1080), { width: 1280, height: 720 });
-  assert.deepEqual(hudViewSize({ resolution: '1280x720', displayMode: 'fullscreen' }, 1920, 1080), { width: 1280, height: 720 });
-  assert.deepEqual(hudViewSize({ resolution: '800x600' }, 1000, 500), { width: 800, height: 600 });
-  assert.deepEqual(hudViewSize({ resolution: 'bad' }, 1000, 500), { width: 1000, height: 500 });
+test('reset all restores the classic layout but keeps what is shown', () => {
+  const layout = defaultHudLayout();
+  layout.scoreboard = { ...layout.scoreboard, visible: false, anchor: 'center', scale: 2 };
+  layout.timer = { ...layout.timer, inBar: false };
+  layout.stats = setStatsToggles({ ...layout.stats, anchor: 'top-right', x: -4, scale: 1.5 }, { showInputLag: false });
+  const reset = resetHudLayout(layout);
+  assert.deepEqual(reset, {
+    ...defaultHudLayout(),
+    scoreboard: { ...defaultHudLayout().scoreboard, visible: false },
+    stats: { ...defaultHudLayout().stats, showInputLag: false },
+  });
+  const allOff = setStatsToggles(layout.stats, { showNetGraph: false, showFPS: false, showPacketLoss: false });
+  assert.equal(resetHudElement('stats', allOff).visible, false);
 });

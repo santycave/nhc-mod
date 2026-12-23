@@ -21,6 +21,8 @@ dist
 dist-ssr
 *.local
 out
+# Made from public/applogo.png by npm run icons
+build
 
 # Editor directories and files
 .vscode/*

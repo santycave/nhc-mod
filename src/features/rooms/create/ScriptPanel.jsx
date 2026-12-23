@@ -114,6 +114,9 @@ export default function ScriptPanel({ code, onChange, error }) {
       <p className="create-room-hint">
         {t("A HaxBall Headless API script: it calls HBInit({ ... }) and uses the room it gets. Its settings replace the form's; you keep your own player in the room.")}
       </p>
+      <p className="create-room-error">
+        {t("Scripts run with full access to your computer (not in a sandbox like haxball.com's): only use the ones you wrote or trust.")}
+      </p>
       <div className="create-room-script-editor">
         <pre ref={gutterRef} className="create-room-script-gutter" aria-hidden="true">{lineNumbers}</pre>
         <textarea

@@ -10,7 +10,8 @@ import ProfilesDialog from "../profiles/ProfilesDialog.jsx";
 import { usePlayerData } from "../../hooks/usePlayerData.jsx";
 import { setPendingReplay } from "../replay/replayStore.js";
 import {
-  DISTANCE_LIMITS, defaultDescending, filterAndSortRooms, hasActiveFilters, roomInfoOf, roomListTotals, sortColumn,
+  DISTANCE_LIMITS, defaultDescending, filterAndSortRooms, hasActiveFilters, roomInfoOf, roomListTotals, showsRooms,
+  sortColumn,
 } from "./roomListView.js";
 import {
   formatVisitTime, getFavoritesStore, getRecentStore, isFavorite, matchSavedRoom, toggleFavorite, updateFavoriteIds,
@@ -210,16 +211,15 @@ function RoomList() {
       {sortedBy === column && <span className="sort-arrow">{listView.descending ? "▼" : "▲"}</span>}
     </td>
   );
-  const triFilter = (field, options, title) => (
-    <select
-      value={listView[field] ?? "all"}
-      className={(listView[field] ?? "all") !== "all" ? "active" : ""}
-      onChange={(e) => setListView({ [field]: e.target.value })}
-      title={title}
-    >
-      {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-    </select>
-  );
+  // Haxball's "Show locked ✔" filters under the list: a click shows or hides those rooms.
+  const boolFilter = (field, hook, label) => {
+    const shown = showsRooms(listView[field]);
+    return (
+      <span className="bool" data-hook={hook} onClick={() => setListView({ [field]: !shown })}>
+        {label} <i className={shown ? "icon-ok" : "icon-cancel"} />
+      </span>
+    );
+  };
 
   const handleRowClick = useCallback((key) => setRoomSelected(key), [setRoomSelected]);
 
@@ -429,32 +429,19 @@ function RoomList() {
                   value={searchTerm}
                   onChange={handleSearchChange}
                 />
-                <select
-                  value={listView.maxDistance}
-                  onChange={handleMaxDistanceChange}
-                  title={t("Maximum distance")}
-                >
-                  {DISTANCE_LIMITS.map((km) => (
-                    <option key={km} value={km}>{km ? t("Up to {km} km", { km }) : t("Any distance")}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="room-filters">
-                {triFilter("password", [
-                  ["all", t("With or without password")],
-                  ["only", t("With password")],
-                  ["hide", t("Without password")],
-                ], t("Password"))}
-                {triFilter("full", [
-                  ["all", t("Full or not")],
-                  ["only", t("Only full")],
-                  ["hide", t("Not full")],
-                ], t("Full rooms"))}
-                {triFilter("empty", [
-                  ["all", t("Empty or not")],
-                  ["only", t("Only empty")],
-                  ["hide", t("Not empty")],
-                ], t("Empty rooms"))}
+                <div className="distance-filter">
+                  <select
+                    value={listView.maxDistance}
+                    className={listView.maxDistance > 0 ? "active" : ""}
+                    onChange={handleMaxDistanceChange}
+                    title={t("Maximum distance")}
+                  >
+                    {DISTANCE_LIMITS.map((km) => (
+                      <option key={km} value={km}>{km ? t("Up to {km} km", { km }) : t("Any distance")}</option>
+                    ))}
+                  </select>
+                  <i className="icon-down-dir" />
+                </div>
                 <CountryFilter
                   rooms={rooms}
                   selected={Array.isArray(listView.flags) ? listView.flags : []}
@@ -531,6 +518,11 @@ function RoomList() {
                       )}
                     </tbody>
                   </table>
+                </div>
+                <div className="filters">
+                  {boolFilter("password", "fil-pass", t("Show locked"))}
+                  {boolFilter("full", "fil-full", t("Show full"))}
+                  {boolFilter("empty", "fil-empty", t("Show empty"))}
                 </div>
               </div>
               <div className="buttons">

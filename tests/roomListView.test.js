@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  defaultDescending, filterAndSortRooms, flagCounts, hasActiveFilters, roomInfoOf, roomListTotals, sortColumn,
+  defaultDescending, filterAndSortRooms, flagCounts, hasActiveFilters, roomInfoOf, roomListTotals, showsRooms, sortColumn,
 } from '../src/features/rooms/roomListView.js';
 
 const room = (name, players, password, dist, maxPlayers = 8, flag = 'ar') => ({ id: name, data: { name, players, password, maxPlayers, flag }, dist });
@@ -44,14 +44,22 @@ test('does not reorder the list it was given', () => {
   assert.deepEqual(ROOMS, copy);
 });
 
-test('password, full and empty filters show all, only those rooms, or hide them', () => {
-  assert.deepEqual(names(filterAndSortRooms(ROOMS, { password: 'only' })), ['alpha', 'Zeta 3v3']);
+test('show locked, full and empty: true shows those rooms, false hides them', () => {
+  assert.deepEqual(names(filterAndSortRooms(ROOMS, { password: false })), ['Beta', 'Futsal x4']);
+  assert.deepEqual(names(filterAndSortRooms(ROOMS, { full: false })), ['alpha', 'Zeta 3v3']);
+  assert.deepEqual(names(filterAndSortRooms(ROOMS, { empty: false })), ['Beta', 'alpha', 'Futsal x4']);
+  assert.deepEqual(names(filterAndSortRooms(ROOMS, { empty: false, password: false })), ['Beta', 'Futsal x4']);
+  assert.deepEqual(names(filterAndSortRooms(ROOMS, { full: false, empty: false })), ['alpha']);
+  assert.equal(filterAndSortRooms(ROOMS, { password: true, full: true, empty: true }).length, 4);
+});
+
+test('the filters saved by older versions: "hide" hides, "all", "only" and anything else show', () => {
   assert.deepEqual(names(filterAndSortRooms(ROOMS, { password: 'hide' })), ['Beta', 'Futsal x4']);
-  assert.deepEqual(names(filterAndSortRooms(ROOMS, { full: 'only' })), ['Beta', 'Futsal x4']);
-  assert.deepEqual(names(filterAndSortRooms(ROOMS, { full: 'hide' })), ['alpha', 'Zeta 3v3']);
-  assert.deepEqual(names(filterAndSortRooms(ROOMS, { empty: 'only' })), ['Zeta 3v3']);
-  assert.deepEqual(names(filterAndSortRooms(ROOMS, { empty: 'hide', password: 'only' })), ['alpha']);
+  assert.deepEqual(names(filterAndSortRooms(ROOMS, { full: 'hide', empty: 'hide' })), ['alpha']);
+  assert.equal(filterAndSortRooms(ROOMS, { password: 'only', full: 'only', empty: 'only' }).length, 4);
   assert.equal(filterAndSortRooms(ROOMS, { password: 'all', full: 'all', empty: 'all' }).length, 4);
+  assert.equal(filterAndSortRooms(ROOMS, { password: undefined, full: null, empty: 'other' }).length, 4);
+  assert.deepEqual([true, false, 'all', 'only', 'hide', undefined, null].map(showsRooms), [true, false, true, true, false, true, true]);
 });
 
 test('the country filter keeps the rooms of the chosen flags, none chosen keeps all', () => {
@@ -65,8 +73,11 @@ test('the country filter keeps the rooms of the chosen flags, none chosen keeps 
 
 test('totals, active filters and the room info passed to the room view', () => {
   assert.deepEqual(roomListTotals(ROOMS), { rooms: 4, players: 18 });
-  assert.equal(hasActiveFilters({ maxDistance: 0, password: 'all', full: 'all', empty: 'all', flags: [] }), false);
-  assert.equal(hasActiveFilters({ full: 'hide' }), true);
+  assert.equal(hasActiveFilters({ maxDistance: 0, password: true, full: true, empty: true, flags: [] }), false);
+  assert.equal(hasActiveFilters({}), false);
+  assert.equal(hasActiveFilters({ full: false }), true);
+  assert.equal(hasActiveFilters({ password: 'all', full: 'only', empty: 'all' }), false);
+  assert.equal(hasActiveFilters({ empty: 'hide' }), true);
   assert.equal(hasActiveFilters({ flags: ['ar'] }), true);
   assert.deepEqual(roomInfoOf(room('Beta', 8, false, 10, 12, 'AR')), {
     id: 'Beta', name: 'Beta', maxPlayers: 12, players: 8, password: false, flag: 'ar',

@@ -6,9 +6,11 @@ import { getDiscColor, getDiscTexture, getPlayerAvatarUrl } from "../plugins/cli
 import { getFieldSettings } from "./fieldAssets.js";
 import { loadFieldAssets } from "./fieldAssetsLoader.js";
 import { resolveHudLayout } from "./hudLayout.js";
+import { effectiveFpsLimit } from "../../utils/refreshRate.js";
+import { currentMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
 
 // Player renderer settings copied onto every new renderer (rooms and replays).
-const RENDERER_OPTIONS = ["webGPU", "discLineWidth", "generalLineWidth", "resolutionScale", "showTeamColors", "showAvatars", "showChatIndicators", "showFPS", "showInputLag", "showNetGraph", "targetFPS", "displayMode", "resolution", "playerAvatarTexturePath"];
+const RENDERER_OPTIONS = ["webGPU", "discLineWidth", "generalLineWidth", "resolutionScale", "showTeamColors", "showAvatars", "showChatIndicators", "showFPS", "showInputLag", "showNetGraph", "showPacketLoss", "displayMode", "resolution", "playerAvatarTexturePath"];
 
 // Builds the default renderer with the player's settings and zoom applied.
 // It is not initialized: hand it to room.setRenderer(), or set .room and call initialize().
@@ -32,6 +34,8 @@ export async function createGameRenderer(API, canvas, settings, { isCancelled, f
     ...params,
   });
   for (const option of RENDERER_OPTIONS) rendererObj[option] = settings[option];
+  // The monitor's refresh rate by default (Settings > Display > FPS limit); Game keeps it current.
+  rendererObj.targetFPS = effectiveFpsLimit(settings, currentMonitorRefreshRate().hz);
   rendererObj.setHudLayout(resolveHudLayout(hud, settings));
   // The settings keep a reference to the stored avatar; the renderer needs a URL it can load.
   rendererObj.playerAvatarTexturePath = await resolveAvatarUrl(settings.playerAvatarTexturePath);

@@ -1,47 +1,45 @@
 // The in-game HUD and where each part of it goes. The player arranges it in HudLayoutEditor;
-// GameStateGUI draws the scoreboard and the timer, the renderer the FPS, input lag, network graph
-// and packet loss texts, all from the layout resolveHudLayout() gives.
+// GameStateGUI draws the scoreboard and the timer, the renderer the stats box (statsView.js: ping,
+// FPS, input lag, packet loss and the network graph, in HaxBall's look), all from the layout
+// resolveHudLayout() gives.
 //
-// Saved in player.hud.elements as { [id]: { visible, inBar, anchor, x, y, scale, opacity, color } }:
+// Saved in player.hud.elements as { [id]: { visible, inBar, anchor, x, y, scale, opacity } }:
 // - anchor: the corner, side or center of the game view the element sticks to; the same point of
 //   the element sits there (a "bottom-right" element keeps its bottom-right corner there), so a
 //   layout fits any screen size.
 // - x, y: px from that point (right, down); scale: size multiplier; opacity: 0.1-1.
 // - inBar (scoreboard, timer): inside the classic top bar, where anchor, x and y do not apply.
-// - color (texts): "#rrggbb", or null where the color shows the connection quality.
-// - visible of fps, inputLag and netGraph is not kept here: player.renderer.showFPS, showInputLag
-//   and showNetGraph (the renderer's variables) stay the switch for them, see LINKED_TOGGLES.
-// Anything missing or invalid falls back to the default, which is the classic layout.
+// - the stats box keeps no visible here: player.renderer.showNetGraph (the ping line and the
+//   graph), showFPS, showInputLag and showPacketLoss (the renderer's variables) show its lines, see
+//   STATS_TOGGLES. In a resolved layout its element carries those four switches, and visible says
+//   whether any of them is on (the box only shows then).
+// Anything missing or invalid falls back to the default, which is the classic layout. Entries of
+// elements there are no more (the FPS, input lag, network graph and packet loss texts the renderer
+// drew before the stats box) are ignored, and dropped the next time the layout is saved.
 
-export const HUD_ELEMENTS = ["scoreboard", "timer", "fps", "inputLag", "netGraph", "packetLoss"];
-// Page elements (GameStateGUI); the others are texts drawn by the renderer.
+export const HUD_ELEMENTS = ["scoreboard", "timer", "stats"];
+// Page elements of the top bar (GameStateGUI); the stats box is the renderer's.
 export const BAR_ELEMENTS = ["scoreboard", "timer"];
-export const TEXT_ELEMENTS = ["fps", "inputLag", "netGraph", "packetLoss"];
 export const ANCHORS = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"];
+
+// The renderer variables (and player.renderer settings) that show the lines of the stats box, in
+// the order of the lines: ping (with the graph), FPS, input lag, packet loss.
+export const STATS_TOGGLES = ["showNetGraph", "showFPS", "showInputLag", "showPacketLoss"];
 
 export const MIN_SCALE = 0.5;
 export const MAX_SCALE = 3;
 export const MIN_OPACITY = 0.1;
 export const MAX_OFFSET = 4000;
 
-// Renderer variables (and player.renderer settings) that show or hide these elements.
-export const LINKED_TOGGLES = { fps: "showFPS", inputLag: "showInputLag", netGraph: "showNetGraph" };
-
-// The renderer's text sizes at scale 1, and the network graph: the ping text line, then the bars.
-export const TEXT_FONT_SIZE = { fps: 16, inputLag: 16, netGraph: 16, packetLoss: 14 };
-export const NET_GRAPH_SIZE = { width: 120, height: 40, textHeight: 20 };
-
-// Elements whose color can follow the connection quality (color: null).
-const QUALITY_COLORED = new Set(["netGraph", "packetLoss"]);
-
 const DEFAULTS = {
   // x and y only apply once moved out of the bar.
   scoreboard: { visible: true, inBar: true, anchor: "top", x: -150, y: 0, scale: 1, opacity: 1 },
   timer: { visible: true, inBar: true, anchor: "top", x: 115, y: 0, scale: 1, opacity: 1 },
-  fps: { visible: true, anchor: "top-left", x: 20, y: 20, scale: 1, opacity: 1, color: "#00ff00" },
-  inputLag: { visible: true, anchor: "top-left", x: 20, y: 40, scale: 1, opacity: 1, color: "#ffff00" },
-  netGraph: { visible: true, anchor: "top-left", x: 20, y: 60, scale: 1, opacity: 1, color: null },
-  packetLoss: { visible: false, anchor: "top-left", x: 20, y: 124, scale: 1, opacity: 1, color: null },
+  // HaxBall's place: the bottom-left corner (the box keeps its 4 px margin inside its element).
+  stats: {
+    visible: true, anchor: "bottom-left", x: 0, y: 0, scale: 1, opacity: 1,
+    showNetGraph: true, showFPS: true, showInputLag: true, showPacketLoss: true,
+  },
 };
 
 const ANCHOR_FRACTIONS = {
@@ -61,7 +59,6 @@ const isObject = (value) => typeof value === "object" && value !== null && !Arra
 const round1 = (value) => Math.round(value * 10) / 10;
 
 export const isBarElement = (id) => BAR_ELEMENTS.includes(id);
-export const hasQualityColor = (id) => QUALITY_COLORED.has(id);
 
 export function defaultHudElement(id) {
   return { ...DEFAULTS[id] };
@@ -73,13 +70,15 @@ export function defaultHudLayout() {
   return layout;
 }
 
-// "#abc" or "#aabbcc" -> "#aabbcc"; anything else -> null.
-export function normalizeHexColor(value) {
-  if (typeof value !== "string") return null;
-  const match = value.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (!match) return null;
-  const hex = match[1].length === 3 ? match[1].replace(/./g, (c) => c + c) : match[1];
-  return "#" + hex.toLowerCase();
+// The stats element with the switches of its lines that toggles has (booleans only) and visible
+// following them.
+export function setStatsToggles(item, toggles) {
+  const result = { ...item };
+  for (const toggle of STATS_TOGGLES) {
+    if (typeof toggles?.[toggle] === "boolean") result[toggle] = toggles[toggle];
+  }
+  result.visible = STATS_TOGGLES.some((toggle) => result[toggle]);
+  return result;
 }
 
 // A complete, valid element from whatever was saved for it.
@@ -94,53 +93,62 @@ export function normalizeHudElement(id, saved) {
     scale: isNumber(item.scale) ? clamp(item.scale, MIN_SCALE, MAX_SCALE) : defaults.scale,
     opacity: isNumber(item.opacity) ? clamp(item.opacity, MIN_OPACITY, 1) : defaults.opacity,
   };
-  if (isBarElement(id)) result.inBar = typeof item.inBar === "boolean" ? item.inBar : defaults.inBar;
-  else if (item.color === null && hasQualityColor(id)) result.color = null;
-  else result.color = normalizeHexColor(item.color) ?? defaults.color;
-  return result;
+  if (isBarElement(id)) {
+    result.inBar = typeof item.inBar === "boolean" ? item.inBar : defaults.inBar;
+    return result;
+  }
+  for (const toggle of STATS_TOGGLES) result[toggle] = defaults[toggle];
+  return setStatsToggles(result, item);
 }
 
-// The layout to draw: player.hud, with the visibility of the linked elements taken from the
-// renderer settings (player.renderer, or anything with showFPS/showInputLag/showNetGraph). This is
-// also what migrates players from before the HUD layout: they keep the classic spots and toggles.
+// The layout to draw: player.hud, with the lines of the stats box shown as the renderer settings
+// say (player.renderer, or anything with showNetGraph/showFPS/showInputLag/showPacketLoss). This
+// is also what migrates players from before the HUD layout: they keep the classic spots and toggles.
 export function resolveHudLayout(savedHud, toggles) {
   const elements = isObject(savedHud) && isObject(savedHud.elements) ? savedHud.elements : {};
   const layout = {};
   for (const id of HUD_ELEMENTS) layout[id] = normalizeHudElement(id, elements[id]);
-  for (const [id, toggle] of Object.entries(LINKED_TOGGLES)) {
-    if (typeof toggles?.[toggle] === "boolean") layout[id].visible = toggles[toggle];
-  }
+  layout.stats = setStatsToggles(layout.stats, toggles);
   return layout;
 }
 
-// What player.hud keeps of a layout: everything but the visibility the renderer toggles hold.
+// What player.hud keeps of a layout: everything but the switches of the stats box, which the
+// renderer settings hold.
 export function savedHudLayout(layout) {
   const elements = {};
   for (const id of HUD_ELEMENTS) {
     const item = normalizeHudElement(id, layout?.[id]);
-    if (LINKED_TOGGLES[id]) delete item.visible;
+    if (!isBarElement(id)) {
+      delete item.visible;
+      for (const toggle of STATS_TOGGLES) delete item[toggle];
+    }
     elements[id] = item;
   }
   return { elements };
 }
 
-// The renderer toggles of a layout: { showFPS, showInputLag, showNetGraph }.
+// The renderer toggles of a layout: { showNetGraph, showFPS, showInputLag, showPacketLoss }.
 export function hudToggles(layout) {
   const toggles = {};
-  for (const [id, toggle] of Object.entries(LINKED_TOGGLES)) toggles[toggle] = !!layout?.[id]?.visible;
+  for (const toggle of STATS_TOGGLES) toggles[toggle] = !!layout?.stats?.[toggle];
   return toggles;
 }
 
-// player.hud with one element changed (e.g. its visibility from Settings > Video).
+// player.hud with one element changed (e.g. its visibility from Settings > Game view). Entries of
+// elements there are no more are left out.
 export function updateSavedHudElement(savedHud, id, patch) {
   const hud = isObject(savedHud) ? savedHud : {};
-  const elements = isObject(hud.elements) ? hud.elements : {};
+  const saved = isObject(hud.elements) ? hud.elements : {};
+  const elements = {};
+  for (const known of HUD_ELEMENTS) if (known in saved) elements[known] = saved[known];
   return { ...hud, elements: { ...elements, [id]: { ...(isObject(elements[id]) ? elements[id] : {}), ...patch } } };
 }
 
-// The element with its classic place, size, opacity and color, keeping whether it is shown.
+// The element with its classic place, size and opacity, keeping what it shows.
 export function resetHudElement(id, item) {
-  return { ...defaultHudElement(id), visible: item?.visible ?? DEFAULTS[id].visible };
+  const reset = defaultHudElement(id);
+  if (!isBarElement(id)) return setStatsToggles(reset, item);
+  return { ...reset, visible: item?.visible ?? reset.visible };
 }
 
 export function resetHudLayout(layout) {
@@ -160,7 +168,8 @@ export function anchorFractions(anchor) {
 
 // Where the element's anchor point goes on a view of width x height (px, from its top-left
 // corner), kept inside the view so a layout made on a bigger screen still shows; ax and ay say
-// which point of the element that is (0 = left/top, 0.5 = middle, 1 = right/bottom).
+// which point of the element that is (0 = left/top, 0.5 = middle, 1 = right/bottom). The same
+// place hudFreeStyle gives with CSS.
 export function hudAnchorPoint(item, width, height) {
   const { ax, ay } = anchorFractions(item.anchor);
   return {
@@ -219,20 +228,22 @@ export function snapHudBox(box, width, height, others = [], threshold = 6) {
   return { left: x.position, top: y.position, guideX: x.guide, guideY: y.guide };
 }
 
-// The size the renderer lays its texts out in on a width x height game area: the chosen renderer
-// resolution, which is stretched to the area (as the renderer's resizeCanvas does), or the area
-// itself.
-export function hudViewSize(rendererSettings, width, height) {
-  const resolution = rendererSettings?.resolution;
-  if (typeof resolution === "string" && resolution !== "native" && resolution !== "custom") {
-    const [w, h] = resolution.split("x").map(Number);
-    if (w > 0 && h > 0) return { width: w, height: h };
-  }
-  return { width, height };
-}
-
 const HIDDEN_STYLE = { display: "none" };
 const percent = (fraction) => `${fraction * 100}%`;
+
+// How an element out of the top bar (and the stats box) is placed over the game area, as a React
+// style: its anchor point at the anchor plus x, y (kept inside the area), scaled from that point.
+export function hudFreeStyle(item) {
+  const { ax, ay } = anchorFractions(item.anchor);
+  const style = {
+    left: `clamp(0px, calc(${percent(ax)} + ${item.x}px), 100%)`,
+    top: `clamp(0px, calc(${percent(ay)} + ${item.y}px), 100%)`,
+    transform: `translate(${percent(-ax)}, ${percent(-ay)}) scale(${item.scale})`,
+    transformOrigin: `${percent(ax)} ${percent(ay)}`,
+  };
+  if (item.opacity !== 1) style.opacity = item.opacity;
+  return style;
+}
 
 // How GameStateGUI places the scoreboard and timer (React styles):
 // { free, empty, tall, scoreboard: { free, style }, timer: { free, style } }.
@@ -249,15 +260,7 @@ export function hudBarPlacement(layout) {
       if (item.opacity !== 1) style.opacity = item.opacity;
       return { free: false, style };
     }
-    const { ax, ay } = anchorFractions(item.anchor);
-    const style = {
-      left: `clamp(0px, calc(${percent(ax)} + ${item.x}px), 100%)`,
-      top: `clamp(0px, calc(${percent(ay)} + ${item.y}px), 100%)`,
-      transform: `translate(${percent(-ax)}, ${percent(-ay)}) scale(${item.scale})`,
-      transformOrigin: `${percent(ax)} ${percent(ay)}`,
-    };
-    if (item.opacity !== 1) style.opacity = item.opacity;
-    return { free: true, style };
+    return { free: true, style: hudFreeStyle(item) };
   };
   const scoreboard = place("scoreboard"), timer = place("timer");
   // The scoreboard keeps its gap to the timer only while the timer is next to it.

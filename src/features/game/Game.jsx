@@ -9,7 +9,7 @@ import RoomLinkPopup from "./components/popups/RoomLinkPopup.jsx";
 import { HEADLESS_TOKEN_URL, applyRoomToken, roomLinkFor } from "../rooms/haxballCaptcha.js";
 import StadiumPickPopup from "./components/popups/StadiumPickPopup.jsx";
 import KitManagerPopup from "../kits/KitManagerPopup.jsx";
-import { COLORS_USAGE, kitToTeamColorsArgs, parseColorsCommand } from "../kits/kits.js";
+import { kitToTeamColorsArgs, parseColorsCommand } from "../kits/kits.js";
 import SettingsPopup from '../../components/SettingsPopup.jsx'
 import { downloadFile } from "../../utils/downloadFile.js";
 import ChatBox from './components/ChatBox.jsx';
@@ -25,19 +25,25 @@ import TouchControls from "./components/TouchControls.jsx";
 import ChatIcon from "./components/ChatIcon.jsx";
 import { nearestZoomLevel } from "./zoom.js";
 import PluginButtons from "../plugins/PluginButtons.jsx";
-import { drawOverlays, emit as emitClientEvent, frameRendered, hasOverlays, isHudHidden, pingChanged, playerLeftRoom, runChatCommand, setCurrentRoom } from "../plugins/clientPlugins.js";
+import { drawOverlays, emit as emitClientEvent, frameRendered, getChatCommands, hasOverlays, isHudHidden, pingChanged, playerLeftRoom, runChatCommand, setCurrentRoom } from "../plugins/clientPlugins.js";
 import { wantsTouchControls } from "../../platform/index.js";
 import { getRoomSession } from './roomSession.js';
 import { getStadiumStore } from "../stadiums/stadiumLibrary.js";
 import { resolveHudLayout } from "./hudLayout.js";
+import { effectiveFpsLimit } from "../../utils/refreshRate.js";
+import { useMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
 import { getHudPreview, subscribeHudPreview } from "./hudPreview.js";
 import { t, useT } from "../../i18n/index.js";
 import { useClips } from "../clips/useClips.js";
 import { keyLabel } from "../plugins/keyNames.js";
 import { insertMention, roomPlayerLimit } from "./playerChat.js";
+import { accessDeniedText, canUseCommand, commandPermissions, commandUsage, findBuiltinCommand, helpLines, helpTopic, listCommands } from "./chatCommands.js";
 import { describeRoom } from "../discord/activity.js";
 import { setRoomPresence } from "../discord/discordPresence.js";
 import { log } from "../debug/debugLog.js";
+
+// Every chat command, the client's own and the plugins' (for the chat box's list and /help).
+const allChatCommands = () => listCommands(getChatCommands());
 
 // roomInfo (optional): what the client knew about the room before entering it, which a joined
 // player can't ask the room: { id, name, maxPlayers, password (bool), flag }, any of them missing.
@@ -167,13 +173,25 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
     const room = roomRef.current;
     const tokens = msg.substring(1).split(" ");
     var { parseHexInt } = API.Utils;
+    const usage = (name) => chatApi.receiveNotice(t("Usage: {usage}", { usage: commandUsage(name) }));
+    // Who can use each command is in the list of chatCommands.js.
+    const builtin = findBuiltinCommand(tokens[0]);
+    if (builtin && !canUseCommand(builtin, commandPermissions(room))) {
+      chatApi.receiveNotice(accessDeniedText(builtin));
+      return true;
+    }
     switch (tokens[0]) {
+      case "help":
+        helpLines(allChatCommands(), helpTopic(tokens.slice(1))).forEach(chatApi.receiveNotice);
+        break;
       case "avatar":
         if (tokens[1]) {
           room.setAvatar(tokens[1]);
           setPlayerField('avatar', tokens[1]);
           chatApi.receiveNotice(t("Avatar set"));
         }
+        else
+          usage("avatar");
         break;
       case "clear_avatar":
         room.setAvatar(null);
@@ -188,40 +206,26 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
           chatApi.receiveNotice(t('Stadium: "{name}" (checksum: {checksum})', { name: room.stadium.name, checksum: cs }))
         break;
       case "clear_bans":
-        if (room.isHost) {
-          room.clearBans(null);
-          chatApi.receiveNotice(t("All bans have been cleared"));
-        }
-        else
-          chatApi.receiveNotice(t("Only the host can clear bans"));
+        room.clearBans(null);
+        chatApi.receiveNotice(t("All bans have been cleared"));
         break;
       case "set_password":
         if (tokens.length == 2) {
-          if (room.isHost) {
-            room.setProperties({ password: tokens[1] });
-            chatApi.receiveNotice(t("Password set"));
-          }
-          else
-            chatApi.receiveNotice(t("Only the host can change the password"));
-        }
-        break;
-      case "clear_password":
-        if (room.isHost) {
-          room.setProperties({ password: null });
-          chatApi.receiveNotice(t("Password cleared"));
+          room.setProperties({ password: tokens[1] });
+          chatApi.receiveNotice(t("Password set"));
         }
         else
-          chatApi.receiveNotice(t("Only the host can change the password"));
+          usage("set_password");
+        break;
+      case "clear_password":
+        room.setProperties({ password: null });
+        chatApi.receiveNotice(t("Password cleared"));
         break;
       case "colors": {
         // /colors red|blue <angle> <text color> <color 1> [color 2] [color 3], or /colors red|blue clear
         const parsed = parseColorsCommand(msg);
         if (!parsed.ok || !parsed.team) {
-          chatApi.receiveNotice(t("Usage: {usage}", { usage: COLORS_USAGE }));
-          break;
-        }
-        if (!room.isHost && !room.currentPlayer?.isAdmin) {
-          chatApi.receiveNotice(t("Only room admins can change the team colors."));
+          usage("colors");
           break;
         }
         try {
@@ -265,50 +269,30 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
         break;
       case "kick_ratelimit":
         if (tokens.length < 4)
-          chatApi.receiveNotice(t("Usage: {usage}", { usage: "/kick_ratelimit <min> <rate> <burst>" }));
+          usage("kick_ratelimit");
         else {
-          var d = parseHexInt(tokens[1]), e = parseHexInt(tokens[2]);
-          const value = parseHexInt(tokens[3]);
-          if (d == null || e == null || value == null)
+          const min = parseHexInt(tokens[1]), rate = parseHexInt(tokens[2]), burst = parseHexInt(tokens[3]);
+          if (min == null || rate == null || burst == null)
             chatApi.receiveNotice(t("Invalid arguments"));
           else
-            room.setKickRateLimit(d, e, msg);
+            room.setKickRateLimit(min, rate, burst);
         }
         break;
       case "recaptcha":
-        if (!room.isHost)
-          chatApi.receiveNotice(t("Only the host can set recaptcha mode"));
+        if (tokens.length == 2 && (tokens[1] == "on" || tokens[1] == "off")) {
+          const on = tokens[1] == "on";
+          // node-haxball has no setRecaptcha: the room's requireRecaptcha is set.
+          room.requireRecaptcha = on;
+          chatApi.receiveNotice(on ? t("Room join Recaptcha enabled") : t("Room join Recaptcha disabled"));
+        }
         else
-          try {
-            if (tokens.length == 2) {
-              switch (tokens[1]) {
-                case "off":
-                  e = false;
-                  break;
-                case "on":
-                  e = true;
-                  break;
-                default:
-                  throw null;
-              }
-              room.setRecaptcha(e);
-              chatApi.receiveNotice(e ? t("Room join Recaptcha enabled") : t("Room join Recaptcha disabled"));
-            }
-            else
-              throw null;
-          } catch (g) {
-            chatApi.receiveNotice(t("Usage: {usage}", { usage: "/recaptcha <on|off>" }));
-          }
+          usage("recaptcha");
         break;
       case "token": {
         // /token <token>: gives the room a token (e.g. after "Continue without captcha"), so it gets a link.
-        if (!room.isHost) {
-          chatApi.receiveNotice(t("Only the host can set the room token"));
-          break;
-        }
         const value = tokens.slice(1).join("").trim();
         if (!value) {
-          chatApi.receiveNotice(t("Usage: {usage}", { usage: "/token <token>" }));
+          usage("token");
           chatApi.receiveNotice(t("Get a token at {url}", { url: HEADLESS_TOKEN_URL }));
           break;
         }
@@ -327,7 +311,7 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
           bench.stop();
         } else {
           const seconds = tokens[1] ? Number(tokens[1]) : undefined;
-          if (seconds !== undefined && !(seconds > 0)) chatApi.receiveNotice(t("Usage: {usage}", { usage: "/bench [seconds] [label] [external] [bots=N] [stadium=Name]  |  /bench stop" }));
+          if (seconds !== undefined && !(seconds > 0)) usage("bench");
           else {
             // Extra words: "external", "bots=<n>", "stadium=<name>"; everything else forms the label.
             // stadium= may be a path to an .hbs file containing spaces, so it is matched on the raw text.
@@ -692,16 +676,24 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
     keysHandlerRef.current?.setKeys(player.keys);
   }, [player.keys]);
 
-  // The HUD texts the renderer draws (FPS, input lag, network): placed as the player's HUD layout
-  // says, or as the HUD editor's while it is open (live preview). GameStateGUI does the same.
-  const { showFPS, showInputLag, showNetGraph } = player.renderer;
+  // The FPS limit follows the settings and the monitor the window is on, also during a game.
+  const { hz: monitorHz } = useMonitorRefreshRate();
+  const { fpsLimit, targetFPS } = player.renderer;
+  useEffect(() => {
+    if (rendererObj) rendererObj.targetFPS = effectiveFpsLimit({ fpsLimit, targetFPS }, monitorHz);
+  }, [rendererObj, fpsLimit, targetFPS, monitorHz]);
+
+  // The renderer's stats box (ping, FPS, input lag, packet loss): placed and shown as the player's
+  // HUD layout says, or as the HUD editor's while it is open (live preview). GameStateGUI does the
+  // same with the top bar.
+  const { showFPS, showInputLag, showNetGraph, showPacketLoss } = player.renderer;
   useEffect(() => {
     if (!rendererObj?.setHudLayout) return;
-    const saved = resolveHudLayout(player.hud, { showFPS, showInputLag, showNetGraph });
+    const saved = resolveHudLayout(player.hud, { showFPS, showInputLag, showNetGraph, showPacketLoss });
     const apply = () => rendererObj.setHudLayout(getHudPreview() ?? saved);
     apply();
     return subscribeHudPreview(apply);
-  }, [rendererObj, player.hud, showFPS, showInputLag, showNetGraph]);
+  }, [rendererObj, player.hud, showFPS, showInputLag, showNetGraph, showPacketLoss]);
 
   const changeScoreLimit = useCallback((value) => {
     setScoreLimit(value);
@@ -799,6 +791,7 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
           chat={player.chat}
           setPlayerField={setPlayerField}
           roomRef={roomRef}
+          getCommands={allChatCommands}
         />
 
         <div className="bottom-spacer" />

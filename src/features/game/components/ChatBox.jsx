@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { isMutedRow } from '../playerChat.js';
+import { accessDeniedText, accessLabel, canUseCommand, commandPermissions, completeCommand, matchCommands, readCommandInput } from '../chatCommands.js';
 
 const noMutes = () => null;
 const subscribeNothing = () => () => {};
@@ -17,7 +18,8 @@ export default React.memo(function ChatBox({
   height,
   setPlayerField,
   roomRef,
-  chat
+  chat,
+  getCommands, // optional: () => the chat commands (chatCommands.js listCommands), suggested while "/" is typed
 }) {
   const [chatHeight, setChatHeight] = useState(height);
   const [isResizing, setIsResizing] = useState(false);
@@ -59,12 +61,14 @@ export default React.memo(function ChatBox({
     return key;
   };
 
-  const [mentionOpen, setMentionOpen] = useState(false);
-  const [mentionQuery, setMentionQuery] = useState("");
-  const [mentionIndex, setMentionIndex] = useState(0);
-  const [mentionTrigger, setMentionTrigger] = useState("@");
-  const mentionAtPosRef = useRef(-1);
-  const mentionItemRefs = useRef([]);
+  // The list over the input: players while the word at the cursor starts with "@" (by name) or
+  // "#" (by id), and the chat commands while the text starts with "/". `suggest` is null or
+  // { trigger, query, start }: query is what was typed after the trigger, at `start`. For "/",
+  // `name` is the whole command word and `hint` is true once the cursor is past it: the list then
+  // only shows how to use that command, and the keys do what they always do.
+  const [suggest, setSuggest] = useState(null);
+  const [suggestIndex, setSuggestIndex] = useState(0);
+  const suggestItemRefs = useRef([]);
   const isComposing = useRef(false);
   const lastCompositionEndAt = useRef(-Infinity);
 
@@ -168,80 +172,89 @@ export default React.memo(function ChatBox({
   }, [isResizing]);
 
   useEffect(() => {
-    if (!mentionOpen) return;
-    const el = mentionItemRefs.current[mentionIndex];
+    if (!suggest) return;
+    const el = suggestItemRefs.current[suggestIndex];
     if (el && el.scrollIntoView) {
       el.scrollIntoView({ block: "nearest" });
     }
-  }, [mentionIndex, mentionOpen]);
+  }, [suggestIndex, suggest]);
 
-  const closeMention = () => {
-    if (!mentionOpen && mentionAtPosRef.current === -1) return;
-    setMentionOpen(false);
-    setMentionQuery("");
-    setMentionIndex(0);
-    mentionAtPosRef.current = -1;
+  const closeSuggestions = () => {
+    setSuggest(null);
+    setSuggestIndex(0);
   };
 
-  const updateMentionState = (value, cursorPos) => {
+  const updateSuggestions = (value, cursorPos) => {
     const textBeforeCursor = value.slice(0, cursorPos);
     const atIndex = textBeforeCursor.lastIndexOf("@");
     const hashIndex = textBeforeCursor.lastIndexOf("#");
     const triggerIndex = Math.max(atIndex, hashIndex);
-
-    if (triggerIndex === -1) {
-      if (mentionOpen) closeMention();
-      return;
-    }
-
-    const trigger = textBeforeCursor[triggerIndex];
     const query = textBeforeCursor.slice(triggerIndex + 1);
 
-    if (/\s/.test(query)) {
-      if (mentionOpen) closeMention();
+    if (triggerIndex !== -1 && !/\s/.test(query)) {
+      setSuggest({ trigger: textBeforeCursor[triggerIndex], query, start: triggerIndex });
+      setSuggestIndex(0);
       return;
     }
 
-    mentionAtPosRef.current = triggerIndex;
-    setMentionTrigger(trigger);
-    setMentionQuery(query);
-    if (!mentionOpen) setMentionOpen(true);
-    setMentionIndex(0);
+    const command = getCommands ? readCommandInput(value, cursorPos) : null;
+    if (command) {
+      setSuggest({ trigger: "/", query: command.query, start: 0, name: command.name, hint: !command.typingName });
+      setSuggestIndex(0);
+      return;
+    }
+
+    closeSuggestions();
   };
 
   const getFilteredPlayers = () => {
     const players = roomRef?.current?.players || [];
-    const q = mentionQuery.toLowerCase();
+    const q = suggest.query.toLowerCase();
 
-    if (mentionTrigger === "#") {
+    if (suggest.trigger === "#") {
       return players.filter((p) => p && (p.id != null && String(p.id).toLowerCase().startsWith(q)) || p.name && p.name.toLowerCase().startsWith(q));
     }
 
     return players.filter((p) => p && p.name && p.name.toLowerCase().startsWith(q));
   };
 
-  const selectMention = (selectedPlayer) => {
-    if (!selectedPlayer || !chatInputRef.current) return;
+  // The commands starting with what was typed, or (hint) only the one being written.
+  const getFilteredCommands = () => {
+    const commands = getCommands?.() ?? [];
+    return suggest.hint ? commands.filter((c) => c.name === suggest.name) : matchCommands(commands, suggest.query);
+  };
 
-    const atPos = mentionAtPosRef.current;
-    if (atPos === -1) return;
+  const getSuggestions = () => {
+    if (!suggest) return [];
+    return suggest.trigger === "/" ? getFilteredCommands() : getFilteredPlayers();
+  };
+
+  const selectSuggestion = (selected) => {
+    if (!selected || !suggest || !chatInputRef.current) return;
 
     const currentVal = chatInputRef.current.value;
-    const before = currentVal.slice(0, atPos);
-    const after = currentVal.slice(atPos + 1 + mentionQuery.length);
-
-    let insertion = '';
-    if (mentionTrigger === "#") {
-      insertion = `#${selectedPlayer.id} `;
+    let newValue, newCursorPos;
+    if (suggest.trigger === "/") {
+      const maxLength = chatInputRef.current.maxLength > 0 ? chatInputRef.current.maxLength : Infinity;
+      ({ value: newValue, cursor: newCursorPos } = completeCommand(currentVal, selected.name, maxLength));
     } else {
-      insertion = `@${selectedPlayer.name.replaceAll(' ', '_')} `;
+      const before = currentVal.slice(0, suggest.start);
+      const after = currentVal.slice(suggest.start + 1 + suggest.query.length);
+
+      let insertion = '';
+      if (suggest.trigger === "#") {
+        insertion = `#${selected.id} `;
+      } else {
+        insertion = `@${selected.name.replaceAll(' ', '_')} `;
+      }
+
+      newValue = `${before}${insertion}${after}`;
+      newCursorPos = before.length + insertion.length;
     }
 
-    const newValue = `${before}${insertion}${after}`;
-    const newCursorPos = before.length + insertion.length;
-
     chatInputRef.current.value = newValue;
-    closeMention();
+    // A completed command goes on showing how to use it while its arguments are written.
+    updateSuggestions(newValue, newCursorPos);
 
     setTimeout(() => {
       if (chatInputRef.current) {
@@ -252,7 +265,7 @@ export default React.memo(function ChatBox({
   };
 
   const handleInputChange = (e) => {
-    updateMentionState(e.target.value, e.target.selectionStart);
+    updateSuggestions(e.target.value, e.target.selectionStart);
   };
 
   const inputKeyDown = (e) => {
@@ -267,38 +280,37 @@ export default React.memo(function ChatBox({
       return;
     }
 
-    if (mentionOpen) {
-      const filteredPlayers = getFilteredPlayers();
-
+    // While the list shows, its keys stop here: the game (gameInput.js, on window) would otherwise
+    // leave the chat on Tab, Enter and Escape.
+    const suggestions = suggest && !suggest.hint ? getSuggestions() : [];
+    if (suggestions.length > 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        if (filteredPlayers.length > 0) {
-          setMentionIndex((i) => (i + 1) % filteredPlayers.length);
-        }
+        setSuggestIndex((i) => (i + 1) % suggestions.length);
         return;
       }
 
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        if (filteredPlayers.length > 0) {
-          setMentionIndex((i) => (i - 1 + filteredPlayers.length) % filteredPlayers.length);
-        }
+        setSuggestIndex((i) => (i - 1 + suggestions.length) % suggestions.length);
         return;
       }
 
       if (e.key === "Escape") {
         e.preventDefault();
-        closeMention();
+        e.stopPropagation();
+        closeSuggestions();
         return;
       }
 
-      if (e.code === "Tab" || e.code === "Enter" || e.code === "NumpadEnter") {
+      const selected = suggestions[Math.min(suggestIndex, suggestions.length - 1)];
+      const isEnter = e.code === "Enter" || e.code === "NumpadEnter" || e.key === "Enter";
+      // Enter on a command written in full sends it, as usual.
+      const sendsCommand = isEnter && suggest.trigger === "/" && selected.name === suggest.name;
+      if ((e.code === "Tab" || isEnter) && !sendsCommand) {
         e.preventDefault();
-        if (filteredPlayers.length > 0) {
-          selectMention(filteredPlayers[mentionIndex]);
-        } else {
-          closeMention();
-        }
+        e.stopPropagation();
+        selectSuggestion(selected);
         return;
       }
     }
@@ -312,7 +324,7 @@ export default React.memo(function ChatBox({
       stickToBottomRef.current = true;
       scrollToBottom();
       if (chatInputRef.current) chatInputRef.current.value = "";
-      closeMention();
+      closeSuggestions();
     }
   };
 
@@ -334,25 +346,45 @@ export default React.memo(function ChatBox({
     document.body.style.userSelect = "none";
   };
 
-  const filteredPlayers = mentionOpen ? getFilteredPlayers() : [];
-  const showMentionBox = mentionOpen && filteredPlayers.length > 0;
-  mentionItemRefs.current = [];
+  const suggestions = getSuggestions();
+  const showingCommands = suggest?.trigger === "/";
+  // Commands the player can't use right now (host or admin only) are dimmed.
+  const permissions = showingCommands ? commandPermissions(roomRef?.current) : null;
+  suggestItemRefs.current = [];
 
   return (
     <div ref={chatContainerRef} className={`chatbox-view${isResizing ? " dragging" : ""}`} style={{ height: `${chatHeight}px` }}>
       <div tabIndex={-1} className="chatbox-view-contents">
-        <div className="autocompletebox" data-hook="autocompletebox" hidden={!showMentionBox}>
-          {filteredPlayers.map((p, idx) => (
+        <div className={`autocompletebox${showingCommands ? " commands" : ""}`} data-hook="autocompletebox" hidden={suggestions.length === 0}>
+          {showingCommands ? suggestions.map((c, idx) => {
+            const usable = canUseCommand(c, permissions);
+            return (
+              <div
+                key={c.name}
+                ref={(el) => { suggestItemRefs.current[idx] = el; }}
+                data-hook="autocomplete-item"
+                className={`autocomplete-item command${suggest.hint ? " hint" : idx === suggestIndex ? " selected" : ""}${usable ? "" : " unavailable"}`}
+                title={usable ? undefined : accessDeniedText(c)}
+                onMouseDown={(ev) => ev.preventDefault()}
+                onMouseEnter={() => { if (!suggest.hint) setSuggestIndex(idx); }}
+                onClick={() => { if (!suggest.hint) selectSuggestion(c); }}
+              >
+                <span className="command-usage">{c.usage}</span>
+                {c.access ? <span className="command-tag">{accessLabel(c)}</span> : null}
+                {c.description ? <span className="command-description">{c.description}</span> : null}
+              </div>
+            );
+          }) : suggestions.map((p, idx) => (
             <div
               key={p.name}
-              ref={(el) => { mentionItemRefs.current[idx] = el; }}
+              ref={(el) => { suggestItemRefs.current[idx] = el; }}
               data-hook="autocomplete-item"
-              className={`autocomplete-item${idx === mentionIndex ? " selected" : ""}`}
+              className={`autocomplete-item${idx === suggestIndex ? " selected" : ""}`}
               onMouseDown={(ev) => ev.preventDefault()}
-              onMouseEnter={() => setMentionIndex(idx)}
-              onClick={() => selectMention(p)}
+              onMouseEnter={() => setSuggestIndex(idx)}
+              onClick={() => selectSuggestion(p)}
             >
-              {mentionTrigger === "#" ? `(${p.id}) ${p.name}` : p.name}
+              {suggest.trigger === "#" ? `(${p.id}) ${p.name}` : p.name}
             </div>
           ))}
         </div>
@@ -412,8 +444,15 @@ export default React.memo(function ChatBox({
             data-hook="input"
             type="text"
             maxLength={140}
-            onFocus={()=>roomRef.current.setChatIndicatorActive(true)}
-            onBlur={()=>roomRef.current.setChatIndicatorActive(false)}
+            onFocus={(e) => {
+              roomRef.current.setChatIndicatorActive(true);
+              // The list hides while the chat is closed, and shows again for the text left in it.
+              updateSuggestions(e.target.value, e.target.selectionStart);
+            }}
+            onBlur={() => {
+              roomRef.current.setChatIndicatorActive(false);
+              closeSuggestions();
+            }}
           />
         </div>
       </div>

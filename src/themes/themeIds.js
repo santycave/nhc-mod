@@ -44,7 +44,9 @@ export function nextDefaultThemeName(takenNames, base = 'My Theme') {
   return `${base} ${n}`;
 }
 
-// Keeps only CSS custom properties with plain string values.
+// Keeps only CSS custom properties with plain string values. Nothing that loads from elsewhere
+// (url(), image-set(), @import): a shared theme could otherwise make the client fetch an address
+// every time it opens (the theme background has its own setting for pictures).
 export function sanitizeThemeVariables(variables) {
   if (!variables || typeof variables !== 'object' || Array.isArray(variables)) return null;
   const clean = {};
@@ -52,7 +54,8 @@ export function sanitizeThemeVariables(variables) {
     if (!/^--[a-zA-Z0-9-]+$/.test(key)) continue;
     if (typeof value !== 'string' && typeof value !== 'number') continue;
     const str = String(value);
-    if (str.length > 500 || /[;{}]/.test(str)) continue;
+    // A backslash too: CSS escapes could spell "url" another way.
+    if (str.length > 500 || /[;{}\\]/.test(str) || /url\s*\(|image-set\s*\(|@import/i.test(str)) continue;
     clean[key] = str;
   }
   return Object.keys(clean).length ? clean : null;

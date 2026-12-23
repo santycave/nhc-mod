@@ -2,7 +2,7 @@ import { useState } from "react";
 import Toggle from "../Toggle";
 import NumericInput from "../NumericInput";
 import playerDefaultValues from "../../hooks/PlayerDataDefaultValues";
-import HudLayoutEditor from "../../features/game/components/HudLayoutEditor.jsx";
+import HudLayoutEditor, { StatsToggles } from "../../features/game/components/HudLayoutEditor.jsx";
 import { defaultHudElement, hudToggles, resolveHudLayout, savedHudLayout, updateSavedHudElement } from "../../features/game/hudLayout.js";
 import FieldBackgroundSelector from "./VideoComponents/FieldBackgroundSelector.jsx";
 import { groupChanger } from "./settingChanges.js";
@@ -16,8 +16,8 @@ export default function GameViewContent({ player, setPlayerField, roomRef }) {
   const renderer = player.renderer;
   const rendererChanged = groupChanger(player, setPlayerField, "renderer", roomRef);
 
-  // HUD: the scoreboard, timer and packet loss are shown or hidden in player.hud; the FPS, input
-  // lag and network graph keep their renderer toggles (see hudLayout.js).
+  // HUD: the scoreboard and timer are shown or hidden in player.hud; the lines of the stats box
+  // (ping and network graph, FPS, input lag, packet loss) by their renderer toggles (see hudLayout.js).
   const [editingHud, setEditingHud] = useState(false);
   const hudLayout = resolveHudLayout(player.hud, renderer);
   const hudVisibleChanged = (id, value) => setPlayerField("hud", updateSavedHudElement(player.hud, id, { visible: value }));
@@ -72,7 +72,7 @@ export default function GameViewContent({ player, setPlayerField, roomRef }) {
 
       <div className="settings-group-title">{t("HUD")}</div>
       <div className="option-row">
-        <div style={{ flex: 1 }}>{t("Position, size and color of each element")}</div>
+        <div style={{ flex: 1 }}>{t("Position, size and opacity of each element")}</div>
         <button type="button" onClick={() => setEditingHud(true)}>{t("Edit HUD")}</button>
       </div>
       <Toggle
@@ -87,30 +87,7 @@ export default function GameViewContent({ player, setPlayerField, roomRef }) {
         defaultValue={defaultHudElement("timer").visible}
         onChange={(value) => hudVisibleChanged("timer", value)}
       />
-      <Toggle
-        title={t("Show FPS counter")}
-        value={renderer.showFPS ?? defaults.showFPS}
-        defaultValue={defaults.showFPS}
-        onChange={(value) => rendererChanged("showFPS", value)}
-      />
-      <Toggle
-        title={t("Show Input Lag")}
-        value={renderer.showInputLag ?? defaults.showInputLag}
-        defaultValue={defaults.showInputLag}
-        onChange={(value) => rendererChanged("showInputLag", value)}
-      />
-      <Toggle
-        title={t("Show Network Graph (ping)")}
-        value={renderer.showNetGraph ?? defaults.showNetGraph}
-        defaultValue={defaults.showNetGraph}
-        onChange={(value) => rendererChanged("showNetGraph", value)}
-      />
-      <Toggle
-        title={t("Show packet loss")}
-        value={hudLayout.packetLoss.visible}
-        defaultValue={defaultHudElement("packetLoss").visible}
-        onChange={(value) => hudVisibleChanged("packetLoss", value)}
-      />
+      <StatsToggles values={renderer} onChange={rendererChanged} />
       {editingHud && (
         <HudLayoutEditor
           hud={player.hud}

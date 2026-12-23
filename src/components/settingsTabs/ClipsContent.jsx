@@ -34,7 +34,7 @@ export default function ClipsContent({ player, setPlayerField, roomRef }) {
   const [folderMessage, setFolderMessage] = useState(null); // { text, error }
   const change = (field, value) => setPlayerField("clips", { ...clips, [field]: value });
 
-  // The clips folder ("" = the default one, Documents/Haxball Clips).
+  // The clips folder ("" = the default one, Documents/NHCmod Clips).
   const setFolder = (dir) => {
     setFolderMessage(null);
     if (dir !== clips.folder) change("folder", dir);
@@ -194,7 +194,7 @@ export default function ClipsContent({ player, setPlayerField, roomRef }) {
       ) : (
         <div className="clips-note">
           {isAndroid
-            ? t("Clips are saved in Download/Node Haxball Client.")
+            ? t("Clips are saved in Download/NHCmod.")
             : t("Clips are downloaded as .hbr2 replay files.")}
         </div>
       )}

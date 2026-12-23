@@ -1,4 +1,6 @@
-import { defaultHudLayout, hudAnchorPoint } from "./hudLayout.js";
+import { STATS_TOGGLES, defaultHudLayout } from "./hudLayout.js";
+import { createFpsCounter, createInputLagMeter } from "./statsBox.js";
+import { createStatsView } from "./statsView.js";
 import { watchGameRenderer } from "../debug/rendererWatch.js";
 
 export default function(API, params){
@@ -134,7 +136,14 @@ export default function(API, params){
 
   this.defineVariable({
     name: "showNetGraph",
-    description: "Show network stats (ping/jitter/packet loss) graph?",
+    description: "Show the ping and the network graph?",
+    type: VariableType.Boolean,
+    value: true
+  });
+
+  this.defineVariable({
+    name: "showPacketLoss",
+    description: "Show packet loss?",
     type: VariableType.Boolean,
     value: true
   });
@@ -512,7 +521,7 @@ export default function(API, params){
     ]
   };
 
-  var scriptElem = null, rendererObj = null, stage = null, stage2 = null, stage3 = null, playerContainer = null, nameContainer = null, haloContainer = null, texture1 = null, texture2 = null, texture3 = null, texture4 = null, texture5 = null, customDiscInfo = [], customJointInfo = [], customSegmentInfo = [], customHaloInfo = null, textInfo = {time: 0,queue: []}, locationIndicatorInfo = {}, chatIndicatorInfo = {}, pauseRect = null, fpsText = null, fpsFrameCount = 0, fpsLastSecond = 0, fpsDisplay = 0, inputLagText = null, lastProcessedInputTime = 0, inputLagRollingSum = 0, inputLagRollingCount = 0, netGraphGfx = null, netPingText = null, netLossText = null, netHistory = [], netMedianPing = 0, netMaxPingValue = 0, lastRenderTime = null, spf = null, scale = thisRenderer.zoomCoeff, origin = {x: 0, y: 0}, gamePaused = false, framesInFlight = 0, rendererLifecycleToken = 0, renderBlockedByGPU = false, forceImmediateRender = false;
+  var scriptElem = null, rendererObj = null, stage = null, stage2 = null, stage3 = null, playerContainer = null, nameContainer = null, haloContainer = null, texture1 = null, texture2 = null, texture3 = null, texture4 = null, texture5 = null, customDiscInfo = [], customJointInfo = [], customSegmentInfo = [], customHaloInfo = null, textInfo = {time: 0,queue: []}, locationIndicatorInfo = {}, chatIndicatorInfo = {}, pauseRect = null, statsView = null, fpsCounter = createFpsCounter(), inputLagMeter = createInputLagMeter(), lastProcessedInputTime = 0, lastRenderTime = null, spf = null, scale = thisRenderer.zoomCoeff, origin = {x: 0, y: 0}, gamePaused = false, framesInFlight = 0, rendererLifecycleToken = 0, renderBlockedByGPU = false, forceImmediateRender = false;
   var maxFramesInFlight = 2;
 
   function redrawJoint({ gr, dx, dy, color }){
@@ -1289,71 +1298,6 @@ export default function(API, params){
         };
       });
     };
-    function initFPSCounter(){
-      fpsText = new Text({
-        text: "FPS: 60",
-        style: {
-          fontFamily: ["sans-serif"],
-          fontSize: 16,
-          fill: "#00FF00",
-          fontWeight: "bold",
-          stroke: { color: 0x000000, width: 3 }
-        }
-      });
-      fpsText.visible = thisRenderer.showFPS && !hudHidden;
-      stage.addChild(fpsText);
-
-      inputLagText = new Text({
-        text: "Input Lag: 0.00ms",
-        style: {
-          fontFamily: ["sans-serif"],
-          fontSize: 16,
-          fill: "#FFFF00",
-          fontWeight: "bold",
-          stroke: { color: 0x000000, width: 3 }
-        }
-      });
-      inputLagText.visible = thisRenderer.showInputLag && !hudHidden;
-      stage.addChild(inputLagText);
-
-      var netGraphVisible = thisRenderer.showNetGraph && !thisRenderer.room?.isHost && !hudHidden;
-
-      netPingText = new Text({
-        text: "Ping: -- ms",
-        style: {
-          fontFamily: ["sans-serif"],
-          fontSize: 16,
-          fill: "#00FFFF",
-          fontWeight: "bold",
-          stroke: { color: 0x000000, width: 3 }
-        }
-      });
-      netPingText.visible = netGraphVisible;
-      stage.addChild(netPingText);
-
-      netGraphGfx = new Graphics();
-      netGraphGfx.visible = netGraphVisible;
-      stage.addChild(netGraphGfx);
-
-      netLossText = new Text({
-        text: "Packet Loss: 0%",
-        style: {
-          fontFamily: ["sans-serif"],
-          fontSize: 14,
-          fill: "#ff5555",
-          fontWeight: "bold",
-          stroke: { color: 0x000000, width: 3 }
-        }
-      });
-      netLossText.visible = hudLayout.packetLoss.visible && !thisRenderer.room?.isHost && !hudHidden;
-      stage.addChild(netLossText);
-
-      // Where, how big and in which color the HUD layout wants them (refreshNetHud colors the
-      // network texts). The view is the last one drawn, or the canvas before the first frame.
-      styleHud();
-      layoutHud(canvasDims.width || params.canvas.width, canvasDims.height || params.canvas.height);
-      refreshNetHud();
-    }
     thisRenderer.drawBackground && initBackground();
     thisRenderer.showVertices && physicsState.vertices.forEach(initVertex);
     physicsState.segments.forEach(initSegment);
@@ -1366,7 +1310,6 @@ export default function(API, params){
     initChatIndicators();
     initTexts();
     initLocationIndicators();
-    initFPSCounter();
     stage.addChild(stage3);
     lastRenderTime = window.performance.now();
   }
@@ -1846,8 +1789,6 @@ export default function(API, params){
       stage.pivot.set(0, 0);
       stage.x = logicalWidth / 2;
       stage.y = logicalHeight / 2;
-      
-      layoutHud(logicalWidth, logicalHeight);
 
       // If it is the first frame of the change, mark to re-orient the next frame as well (double-sync)
       if (changed && !needsRecenter) {
@@ -1872,71 +1813,22 @@ export default function(API, params){
     customHaloInfo.gr.visible = false;
   };
 
-  var NET_GRAPH_SAMPLES = 30;
-  var NET_GRAPH_WIDTH = 120;
-  var NET_GRAPH_HEIGHT = 40;
-  var NET_GRAPH_MAX_MS = 250;
-
-  function pingColor(ms){
-    return ms < 60 ? "#33ff33" : (ms < 120 ? "#ffff33" : "#ff3333");
-  }
-
-  function renderNetGraphBars(){
-    if (!netGraphGfx) return;
-    netGraphGfx.clear();
-    netGraphGfx.rect(0, 0, NET_GRAPH_WIDTH, NET_GRAPH_HEIGHT);
-    netGraphGfx.fill({ color: 0x000000, alpha: 0.35 });
-
-    var barWidth = NET_GRAPH_WIDTH / NET_GRAPH_SAMPLES;
-    var startIndex = Math.max(0, netHistory.length - NET_GRAPH_SAMPLES);
-    for (var i = startIndex; i < netHistory.length; i++){
-      var sample = netHistory[i];
-      var slot = i - startIndex;
-      var x = slot * barWidth;
-      var barHeight, color;
-      if (sample < 0){
-        barHeight = NET_GRAPH_HEIGHT;
-        color = 0xff2222;
-      } else {
-        var clamped = Math.min(sample, NET_GRAPH_MAX_MS);
-        barHeight = Math.max(1, (clamped / NET_GRAPH_MAX_MS) * NET_GRAPH_HEIGHT);
-        color = sample < 60 ? 0x33ff33 : (sample < 120 ? 0xffff33 : 0xff3333);
-      }
-      netGraphGfx.rect(x, NET_GRAPH_HEIGHT - barHeight, Math.max(1, barWidth), barHeight);
-      netGraphGfx.fill({ color });
-    }
-  }
-
-  // The ping and packet loss texts take the color the HUD layout gives them, or show the quality.
-  function refreshNetHud(){
-    if (netPingText){
-      if (netHistory.length === 0){
-        netPingText.text = "Ping: -- ms";
-        netPingText.style.fill = hudLayout.netGraph.color || "#00FFFF";
-      } else {
-        netPingText.text = "Ping: " + (((10*netMedianPing)|0)/10) + "ms  (max " + (((10*netMaxPingValue)|0)/10) + ")";
-        netPingText.style.fill = hudLayout.netGraph.color || pingColor(netMedianPing);
-      }
-    }
-    if (netLossText){
-      var lossCount = 0;
-      for (var i = 0; i < netHistory.length; i++) if (netHistory[i] < 0) lossCount++;
-      var lossPct = netHistory.length ? Math.round(100 * lossCount / netHistory.length) : 0;
-      netLossText.text = "Packet Loss: " + lossPct + "%";
-      netLossText.style.fill = hudLayout.packetLoss.color || (lossPct === 0 ? "#8ed2ab" : (lossPct < 10 ? "#ffff33" : "#ff5555"));
-    }
-    renderNetGraphBars();
-  }
-
-  // The FPS, input lag and network HUD: shown as the settings say, unless a plugin hides it.
+  // The stats box (statsView.js): HaxBall's ping, FPS, input lag and packet loss box with the
+  // network graph, a page element over the game area. Its lines show as the settings say, unless a
+  // plugin hides it, and it is placed as the HUD layout says (hudLayout.js; the classic layout
+  // until setHudLayout gives one).
   var hudHidden = false;
+  var hudLayout = defaultHudLayout();
+
   function applyHudVisibility(){
-    if (fpsText) fpsText.visible = thisRenderer.showFPS && !hudHidden;
-    if (inputLagText) inputLagText.visible = thisRenderer.showInputLag && !hudHidden;
-    var netGraphVisible = thisRenderer.showNetGraph && !thisRenderer.room?.isHost && !hudHidden;
-    if (netPingText) netPingText.visible = netGraphVisible;
-    if (netGraphGfx) netGraphGfx.visible = netGraphVisible;
-    if (netLossText) netLossText.visible = hudLayout.packetLoss.visible && !thisRenderer.room?.isHost && !hudHidden;
+    if (!statsView) return;
+    statsView.setShown({
+      ping: !!thisRenderer.showNetGraph,
+      fps: !!thisRenderer.showFPS,
+      inputLag: !!thisRenderer.showInputLag,
+      packetLoss: !!thisRenderer.showPacketLoss,
+    });
+    statsView.setHidden(hudHidden);
   }
 
   // Used by client plugins (app.hideHud): hides the HUD without changing the player's settings.
@@ -1944,84 +1836,25 @@ export default function(API, params){
     hidden = !!hidden;
     if (hidden === hudHidden) return;
     hudHidden = hidden;
-    applyHudVisibility();
+    statsView?.setHidden(hudHidden);
   };
-
-  // Where the HUD texts go, their size, opacity and color (see hudLayout.js; the classic layout
-  // until setHudLayout gives one). The network graph is its ping text with the bars under it.
-  var hudLayout = defaultHudLayout();
-  var NET_TEXT_HEIGHT = 20; // ping text line above the bars, as NET_GRAPH_SIZE in hudLayout.js
-
-  function styleHudText(text, item, fontSize, fill){
-    if (!text || text.destroyed) return;
-    text.alpha = item.opacity;
-    // Pixi skips values that did not change, so an unchanged layout redraws nothing.
-    text.style.fontSize = fontSize * item.scale;
-    if (text.style.stroke?.width !== 3 * item.scale) text.style.stroke = { color: 0x000000, width: 3 * item.scale };
-    if (fill) text.style.fill = fill;
-  }
-
-  function styleHud(){
-    styleHudText(fpsText, hudLayout.fps, 16, hudLayout.fps.color);
-    styleHudText(inputLagText, hudLayout.inputLag, 16, hudLayout.inputLag.color);
-    styleHudText(netPingText, hudLayout.netGraph, 16, null);
-    styleHudText(netLossText, hudLayout.packetLoss, 14, null);
-    if (netGraphGfx){
-      netGraphGfx.alpha = hudLayout.netGraph.opacity;
-      netGraphGfx.scale.set(hudLayout.netGraph.scale);
-    }
-  }
-
-  function placeHudText(text, item, viewWidth, viewHeight){
-    if (!text || text.destroyed) return;
-    var point = hudAnchorPoint(item, viewWidth, viewHeight);
-    text.anchor.set(point.ax, point.ay);
-    text.x = point.x - stage.x;
-    text.y = point.y - stage.y;
-  }
-
-  // Places the HUD texts on a view of viewWidth x viewHeight (logical px). Runs when the layout,
-  // the view size or the texts change, never per frame.
-  function layoutHud(viewWidth, viewHeight){
-    if (!stage) return;
-    placeHudText(fpsText, hudLayout.fps, viewWidth, viewHeight);
-    placeHudText(inputLagText, hudLayout.inputLag, viewWidth, viewHeight);
-    placeHudText(netLossText, hudLayout.packetLoss, viewWidth, viewHeight);
-    var net = hudLayout.netGraph, point = hudAnchorPoint(net, viewWidth, viewHeight);
-    var top = point.y - point.ay * (NET_TEXT_HEIGHT + NET_GRAPH_HEIGHT) * net.scale;
-    if (netPingText){
-      netPingText.anchor.set(point.ax, 0);
-      netPingText.x = point.x - stage.x;
-      netPingText.y = top - stage.y;
-    }
-    if (netGraphGfx){
-      netGraphGfx.x = point.x - point.ax * NET_GRAPH_WIDTH * net.scale - stage.x;
-      netGraphGfx.y = top + NET_TEXT_HEIGHT * net.scale - stage.y;
-    }
-  }
 
   // Sets the HUD layout (hudLayout.js resolveHudLayout): from the player's settings, or the one
   // being edited in the HUD editor. Called when those change, never per frame.
   this.setHudLayout = function(layout){
     hudLayout = layout || defaultHudLayout();
-    // FPS, input lag and the network graph keep their renderer variables as the switch.
+    // The lines of the stats box keep their renderer variables as the switch.
     if (layout){
-      if (thisRenderer.showFPS !== layout.fps.visible) thisRenderer.showFPS = layout.fps.visible;
-      if (thisRenderer.showInputLag !== layout.inputLag.visible) thisRenderer.showInputLag = layout.inputLag.visible;
-      if (thisRenderer.showNetGraph !== layout.netGraph.visible) thisRenderer.showNetGraph = layout.netGraph.visible;
+      for (const toggle of STATS_TOGGLES){
+        if (thisRenderer[toggle] !== layout.stats[toggle]) thisRenderer[toggle] = layout.stats[toggle];
+      }
     }
-    styleHud();
-    layoutHud(canvasDims.width || params.canvas.width, canvasDims.height || params.canvas.height);
-    refreshNetHud();
+    statsView?.setPlacement(hudLayout.stats);
     applyHudVisibility();
   };
 
   function handleNetPingChange(raw, median, max){
-    netMedianPing = median;
-    netMaxPingValue = max;
-    netHistory.push(raw);
-    if (netHistory.length > NET_GRAPH_SAMPLES) netHistory.shift();
-    refreshNetHud();
+    statsView?.addPing(raw, median, max);
     params.onPingChange?.(raw, median, max);
   }
 
@@ -2060,6 +1893,12 @@ export default function(API, params){
   });
   this.resizeObserver.observe(bottomEl);
   if (thisRenderer.room) thisRenderer.room.onPingChange = handleNetPingChange;
+  // The stats box goes over the game area the canvas is in.
+  if (!statsView && params.canvas?.parentElement){
+    statsView = createStatsView(params.canvas.parentElement);
+    statsView.setPlacement(hudLayout.stats);
+    applyHudVisibility();
+  }
     function loadScript(src, onload){
       var e = document.createElement("script");
       e.onload = onload;
@@ -2122,12 +1961,10 @@ export default function(API, params){
     disposeAllAvatarEntries(); // before the stages: their textures are shared by the discs
     [...paintedEntries.keys()].forEach(disposePaintedEntry);
     if (thisRenderer.room && thisRenderer.room.onPingChange === handleNetPingChange) thisRenderer.room.onPingChange = null;
-    netGraphGfx = null;
-    netPingText = null;
-    netLossText = null;
-    netHistory = [];
-    netMedianPing = 0;
-    netMaxPingValue = 0;
+    statsView?.destroy();
+    statsView = null;
+    fpsCounter.reset();
+    inputLagMeter.reset();
     stage?.destroy(true);
     stage2?.destroy(true);
     stage3?.destroy(true);
@@ -2247,35 +2084,23 @@ export default function(API, params){
       updateText(spf);
       renderText();
     }
-    if (thisRenderer.showFPS && fpsText) {
-      fpsFrameCount++;
-      if (time - fpsLastSecond >= 1000) {
-        fpsDisplay = fpsFrameCount;
-        fpsFrameCount = 0;
-        fpsLastSecond = time;
-        fpsText.text = "FPS: " + fpsDisplay;
-      }
-    }
-    if (thisRenderer.showInputLag && inputLagText && thisRenderer.room._lastInputTime) {
-      const currentInputTime = thisRenderer.room._lastInputTime;
-      if (currentInputTime !== lastProcessedInputTime) {
-        const lag = time - currentInputTime;
-        inputLagRollingSum += lag;
-        inputLagRollingCount++;
-        lastProcessedInputTime = currentInputTime;
-      }
-      
-      if (inputLagRollingCount >= 10) {
-        const avgLag = inputLagRollingSum / inputLagRollingCount;
-        inputLagText.text = "Input Lag: " + avgLag.toFixed(2) + "ms";
-        inputLagRollingSum = 0;
-        inputLagRollingCount = 0;
-      }
-    }
     rendererObj.render({container: stage});
     if (queue?.onSubmittedWorkDone) {
       renderBlockedByGPU = false;
       _trackSubmittedFrame(queue);
+    }
+    // The stats box: input lag is the time from the last key or mouse input (gameInput.js) to this
+    // frame, the first one that includes it, being drawn. Counted here, shown once a second.
+    const inputTime = thisRenderer.room._lastInputTime;
+    if (inputTime && inputTime !== lastProcessedInputTime) {
+      lastProcessedInputTime = inputTime;
+      inputLagMeter.add(window.performance.now() - inputTime);
+    }
+    const fps = fpsCounter.frame(time);
+    if (fps !== null && statsView) {
+      statsView.setFps(fps);
+      const inputLag = inputLagMeter.take();
+      if (inputLag !== null) statsView.setInputLag(inputLag);
     }
     params.onRequestAnimationFrame?.(extrapolatedRoomState);
     return RenderResult.rendered;
@@ -2356,15 +2181,30 @@ export default function(API, params){
     _scheduleNextTick();
   }
 
+  // A frame right away, inside the key's own event, instead of on the loop's next turn: that turn
+  // came after whatever else was queued on the main thread (~0.5 ms measured). The loop goes on
+  // from here, its next frame one interval later.
   function _requestImmediateRender() {
-    if (!isLoopRunning)
+    if (!isLoopRunning || renderFromCustomLoop)
       return;
-    forceImmediateRender = true;
     if (customLoopId != null) {
       clearTimeout(customLoopId);
       customLoopId = null;
     }
-    _postToLoop();
+    renderFromCustomLoop = true;
+    const renderResult = _doRender();
+    renderFromCustomLoop = false;
+    if (renderResult === RenderResult.rendered) {
+      forceImmediateRender = false;
+      if (thisRenderer.targetFPS > 0)
+        targetFrameTime = performance.now() + 1000 / thisRenderer.targetFPS;
+    } else {
+      // WebGPU busy with earlier frames (the loop restarts when they are done) or nothing to draw:
+      // the loop draws it as soon as it can, past the FPS limit.
+      forceImmediateRender = true;
+    }
+    if (renderResult !== RenderResult.blocked)
+      _postToLoop();
   }
 
   function _startCustomLoop() {
@@ -2488,6 +2328,7 @@ export default function(API, params){
       case "showFPS":
       case "showInputLag":
       case "showNetGraph":
+      case "showPacketLoss":
         applyHudVisibility();
         break;
       case "resolutionScale":

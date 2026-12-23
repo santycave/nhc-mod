@@ -9,7 +9,7 @@ import {
   LEVELS, captureConsole, createLogCore, describe, describeErrorEvent, fileStamp, firstSighting, formatEntry, makeEntry,
 } from '../debug/logCore.js';
 import { SIMULATED_CRASH, describeMinidump, readAnnotation, summarizeMinidump } from '../debug/minidump.js';
-import { createDebugSession, crashReportText } from '../debug/debugSession.js';
+import { createDebugSession, crashReportText, hideHome } from '../debug/debugSession.js';
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nhc-debug-'));
 
@@ -169,7 +169,7 @@ test('each run writes its own log; debug mode is saved and --debug forces it', (
   s1.markClean();
   s1.dispose();
   const text = fs.readFileSync(s1.paths.logFile, 'utf8');
-  assert.match(text, /^=== Node HaxBall Client 9\.9\.9: run started /);
+  assert.match(text, /^=== NHCmod 9\.9\.9: run started /);
   assert.doesNotMatch(text, /not written/);
   assert.match(text, /INFO {2}\[test\] written/);
   assert.match(text, /DEBUG \[test\] now written/);
@@ -373,4 +373,26 @@ test('the crash report text reads in sections', () => {
   for (const section of ['What happened: The interface crashed', 'Debug mode: off', 'Error\n    Error: x', 'Crash dumps', 'System and state', 'App: 1.0', 'Page: /', 'Last log lines (1, the newest last)\n    line 1']) {
     assert.ok(text.includes(section), section);
   }
+});
+
+test('the home folder (with the user name) is written as ~ in the files players may send', () => {
+  const home = 'C:\\Users\\Ana';
+  const text = [
+    'Log: C:\\Users\\Ana\\AppData\\Local\\nhcmod\\User Data\\Debug\\logs\\a.log',
+    'ENOENT: c:\\users\\ana\\Documents\\x',
+    'url C:/Users/Ana/Documents/y',
+    '{"dir": "C:\\\\Users\\\\Ana\\\\Documents"}',
+    'C:\\Users\\Anabel stays',
+  ].join('\n');
+  assert.equal(hideHome(text, home, true), [
+    'Log: ~\\AppData\\Local\\nhcmod\\User Data\\Debug\\logs\\a.log',
+    'ENOENT: ~\\Documents\\x',
+    'url ~/Documents/y',
+    '{"dir": "~\\\\Documents"}',
+    // Another user whose name starts the same is left alone.
+    'C:\\Users\\Anabel stays',
+  ].join('\n'));
+  assert.equal(hideHome('/home/ana/.config/nhcmod and /home/ANA/x', '/home/ana', false), '~/.config/nhcmod and /home/ANA/x');
+  assert.equal(hideHome('nothing here', '', false), 'nothing here');
+  assert.equal(hideHome(null, home, true), null);
 });

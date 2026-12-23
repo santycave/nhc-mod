@@ -89,7 +89,7 @@ test('the clip store ignores a folder setting that is not a full path', () => {
   const home = tempHome();
   try {
     const store = createClipStore(node(home));
-    const fallback = path.join(home, 'Documents', 'Haxball Clips');
+    const fallback = path.join(home, 'Documents', 'NHCmod Clips');
     assert.equal(store.defaultFolder(), fallback);
     assert.equal(store.folderOf('fakepath/clips'), fallback);
     assert.equal(store.folderOf(home), home);

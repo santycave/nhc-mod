@@ -27,7 +27,7 @@ export async function saveDebugReport() {
     shell()?.showItemInFolder(file);
     return file;
   }
-  const name = `node-haxball-client-log-${fileStamp(Date.now())}.txt`;
+  const name = `nhcmod-log-${fileStamp(Date.now())}.txt`;
   downloadFile(name, "text/plain", logAsText());
   return name;
 }

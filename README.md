@@ -1,19 +1,20 @@
-# node-haxball-client
+# NHCmod
 
-A custom desktop client for [HaxBall](https://www.haxball.com/) built with React, Vite, and NW.js. It uses the [node-haxball](https://github.com/wxyz-abcd/node-haxball) library and provides a fully featured UI with extended capabilities beyond the original web client.
+NHCmod (formerly Node Haxball Client) is a custom desktop client for [HaxBall](https://www.haxball.com/) built with React, Vite, and NW.js. It uses the [node-haxball](https://github.com/wxyz-abcd/node-haxball) library and provides a fully featured UI with extended capabilities beyond the original web client.
 
 ## Features
 
 - **Window and Renderer Resolutions** — Pick the window size, and separately the resolution the game is drawn at: the game is stretched to fill the screen while menus stay sharp (common sizes, your screen's own, `resolutions.json` or a custom WxH, in **Settings → Display**). The client never changes your monitor's display mode
-- **Unlocked FPS** — Bypass browser frame rate limits
-- **Sound Settings** — Turn each game sound on or off, set its volume, and replace it with your own sound file; HaxBall-like crowd ambience during games
+- **Low input lag** — Frames are not tied to the browser's refresh: by default the FPS limit is the refresh rate of the monitor the window is on (asked to Windows or xrandr; it can be unlimited or a number of your own), and **Immediate render** draws a frame the moment a game key is pressed (**Settings → Display**). See [docs/input-lag.md](docs/input-lag.md) for how input lag is measured
+- **Sound Settings** — Turn each game sound on or off, set its volume, and replace it with your own sound file; crowd ambience that follows the play (silent at the kick-off and in midfield, louder as the ball nears a goal, a cheer on goals)
 - **Theming System** — Choose from 3 built-in themes (Classic, Midnight, Emerald) or create your own with a visual editor
 - **Theme Import/Export** — Share custom themes as JSON files
 - **Kits Manager** — Save team kits (`/colors`), preview them as the game draws players, share them as `/colors` commands or JSON, and put them on a team in your rooms (**Kits** button in the room view, or `/kits`)
 - **Field Backgrounds** — Pick the grass field, outside the grass field, hockey field and outside the hockey field textures (built-in variants or your own pictures) and their scale in **Settings → Game view**
 - **Theme Backgrounds** — Each theme has its own page background: none, HaxBall's picture, an online image or a picture from your computer (saved and exported with the theme)
 - **Custom CSS** — Add your own CSS over the app and your theme, with live preview and .css import/export (**Settings → Appearance → Custom CSS**)
-- **Editable HUD** — Move, resize, recolor or hide the scoreboard, timer, FPS, input lag, network graph and packet loss (**Settings → Game view → Edit HUD**)
+- **Stats box** — HaxBall's own box at the bottom left of the game: `Ping: average - max` (the median and the highest of your last pings, as HaxBall shows them), `Fps`, `Input lag` (from a key or mouse press to the client drawing the frame that includes it, averaged over the last 10 presses; the screen still takes a few ms to show that frame) and `Packet loss` (pings with no answer among the last 32), over the network graph (a column per ping, red for one with no answer). Each line can be turned off in **Settings → Game view**; ping, packet loss and the graph only show in rooms you join
+- **Editable HUD** — Move, resize, fade or hide the scoreboard, the timer and the stats box (**Settings → Game view → Edit HUD**)
 - **Multi-language Support** — Localization system with language loaders
 - **Profiles** — Keep several auths, each with its own settings (nick, flag, avatar, language, theme, keys, video, sound, plugins); switch, duplicate, export and import them from the nick screen, the room list or **Settings → Account**, which shows the full public auth and keeps the private key hidden (copy, change, generate, remove)
 - **Clips** — Save the last seconds of the game as a replay with a hotkey (F8) or automatically after every goal; both can be turned on in **Settings → Clips**, where saved clips can be played again and their folder is chosen with a built-in folder browser (also for every profile at once)
@@ -21,11 +22,12 @@ A custom desktop client for [HaxBall](https://www.haxball.com/) built with React
 - **Replay Statistics** — For a match or the whole replay (**Stats**, `S`): goals, assists, passes and pass %, key passes, big chances created, xG, xGOT, xA, shots and shots on target, recoveries, interceptions, clearances, blocks, tackles, saves, duels, dribbles, dribbled past, conversion, possession, a 1-10 rating per player, heatmaps and a shot map per player or team
 - **Plugin Manager** — Installed and Catalog tabs with search, filters, sorting, "update available" badges, clearer errors, and .js files added by drag and drop
 - **Saved Stadiums** — Default, Saved and Favorites lists with search, map preview, rename, favorites, duplicate detection and multi-file import (**Pick** in the room view, or `/store`)
-- **Room List** — Filters for rooms with or without password, full or not, empty or not, and by country flag; favorite rooms (kept when a room comes back with a new link) and the last rooms you visited; total players online
+- **Room List** — Search by name, distance and country filters in HaxBall's own look, and HaxBall's "Show locked / Show full / Show empty" ✔/✖ toggles under the list; favorite rooms (kept when a room comes back with a new link) and the last rooms you visited; total players online
 - **Autojoin** — Joining a full room either waits until the room list shows a free slot, or joins again right after every "room is full" answer (no delay added by the client) to win the slot
 - **Create Room** — Clear sections, automatic or custom location (latitude, longitude and flag, or pick it on a world map), and rooms created from a HaxBall Headless API script (`HBInit`) written, imported or exported in a side editor
 - **Player Menu** — Right click a player to mute them (their messages are hidden until you unmute them) or mention them (`@name` in your chat box), besides the admin options; team and room player counts (`7/12`) in the room view
-- **Discord Rich Presence** — Show the room you're in, the players, the score and the time played on your Discord profile, with your own images and texts and an optional Join button (**Settings → Discord**; needs an Application ID from discord.com/developers)
+- **Chat Commands** — Typing `/` lists the chat commands (the client's and the plugins') with how to use them, marking those only the host or an admin can use; Tab or Enter completes the selected one. `/help` lists them in the chat and `/help <command>` explains one
+- **Discord Rich Presence** — On by default and with nothing to set up: your Discord profile shows you're playing NHCmod, with the room you're in, the players, the score and the time played, the NHCmod logo (or an image link of your own) and an optional Join button (**Settings → Discord**; needs the Discord desktop app open)
 - **Bigger Settings** — Sections in a sidebar: Account, Display, Game view, Chat & interface, Sound, Controls, Clips, Appearance, Plugins, Discord and Debug
 - **Logs, Crash Reports and Debug Mode** — Every run is logged to a file; when the client crashes, the next start says so and keeps a report with the log, the system and Chromium's crash dump; a debug mode logs everything and shows errors on screen; **Save debug report** makes a .zip to send (**Settings → Debug**, see [Logs, crash reports and debug mode](#logs-crash-reports-and-debug-mode))
 - **High-Performance Rendering (WebGPU)** — 
@@ -33,10 +35,14 @@ The client includes a custom PIXI.js renderer that supports both WebGL and the n
 
 ## Installation
 
-1. Go to the [Releases](https://github.com/wxyz-abcd/node-haxball-client/releases) page.
-2. Download the latest `.zip` file for your platform (Windows or Linux).
+1. Go to the [Releases](https://github.com/santycave/nhc-mod/releases) page.
+2. Download the latest `.zip` file for your platform: `nhcmod-win.zip` (Windows) or `nhcmod-linux.zip` (Linux).
 3. Extract the contents to a folder.
-4. Run `node-haxball-client.exe` (Windows) or `node-haxball-client` (Linux).
+4. Run `nhcmod.exe` (Windows) or `nhcmod` (Linux).
+
+### Coming from Node Haxball Client
+
+Installed copies of Node Haxball Client update to NHCmod by themselves. On its first start NHCmod brings over everything of the old app: profiles and settings, custom sounds, avatars, field pictures, saved stadiums, plugins and the clips in `Documents/Haxball Clips` (now `Documents/NHCmod Clips`). The old data is only read, never changed or deleted. The old executable name keeps working too (`node-haxball-client.exe` is kept as a copy of `nhcmod.exe`; on Linux `node-haxball-client` is a launcher), so existing shortcuts still start the app.
 
 ## Development
 
@@ -52,8 +58,8 @@ If you want to contribute or build from source:
 
 ```bash
 # Clone the repository
-git clone https://github.com/wxyz-abcd/node-haxball-client.git
-cd node-haxball-client
+git clone https://github.com/santycave/nhc-mod.git
+cd nhc-mod
 
 # Install dependencies
 npm install
@@ -87,7 +93,7 @@ npm run dist:linux
 npm run dist:all
 ```
 
-Output goes to `../node-haxball-client-out/win` or `../node-haxball-client-out/linux`.
+Output goes to `../nhcmod-out/win` or `../nhcmod-out/linux`. Builds need the logo at `public/applogo.png`: `npm run icons` (run by the dist scripts) makes the Windows executable's `.ico` (16 to 256 px) from it, and `node scripts/icons.js --android` (run by `android:sync`) the Android launcher icons; the window, taskbar and favicon use the PNG itself.
 
 ### Zipped releases
 
@@ -99,7 +105,13 @@ npm run zip:win
 npm run zip:linux
 ```
 
-Creates a `.zip` archive in `../node-haxball-client-out/`.
+Creates `nhcmod-win.zip` or `nhcmod-linux.zip` in `../nhcmod-out/`.
+
+### Releases and update signing
+
+Pushing a `v<version>` tag runs `.github/workflows/release.yml`: it builds both zips and publishes them, with `manifest.json` (version, package URLs, executable names and each zip's sha256 and size), to the `latest` release the installed apps read.
+
+The updater only installs a zip that matches the manifest's sha256. To also make sure the manifest itself comes from you, sign it: run `node scripts/release-manifest.js keygen` once (it puts the public key in `package.json` as `updateKey` and writes the private key to `../nhcmod-update-signing-key.txt`), store that private key as the repository secret `UPDATE_SIGNING_KEY`, keep a copy offline and delete the file. From then on every release must be signed (the workflow fails without the secret) and apps with the key refuse unsigned manifests.
 
 ### Android release
 
@@ -107,20 +119,20 @@ Creates a `.zip` archive in `../node-haxball-client-out/`.
 npm run android:release
 ```
 
-Builds the signed APK at `../node-haxball-client-out/node-haxball-client-android.apk`. Its version comes from `package.json` (`1.2.3` → versionCode `10203`).
+Builds the signed APK at `../nhcmod-out/nhcmod-android.apk`. Its version comes from `package.json` (`1.2.3` → versionCode `10203`).
 
 Signing: `android/app/build.gradle` reads `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) from `HAXBALL_KEYSTORE_PROPERTIES`, `android/keystore.properties` or `../android-signing/keystore.properties`. **Every release must be signed with the same key**: Android refuses an update signed with another one. Never commit the key.
 
 In-app updates: on start the Android app reads the release manifest (`manifestUrl` in `package.json`) and, if its `version` is newer, offers the APK at `packages.android.url`. To publish one, upload the APK to the release and make sure the manifest has:
 
 ```json
-"android": { "url": "https://github.com/wxyz-abcd/node-haxball-client/releases/download/latest/node-haxball-client-android.apk" }
+"android": { "url": "https://github.com/santycave/nhc-mod/releases/download/latest/nhcmod-android.apk" }
 ```
 
 ## Project Structure
 
 ```
-node-haxball-client/
+nhc-mod/
 ├── main.js                    # NW.js entry point (loads API, starts the debug log, opens window)
 ├── debug/                     # Log files, crash reports and crash dump reading (runs in main.js)
 ├── index.html                 # HTML shell
@@ -160,6 +172,7 @@ node-haxball-client/
 │   │   ├── game/              # In-game components
 │   │   │   ├── Game.jsx       # Main game container
 │   │   │   ├── renderer.js    # PIXI.js game renderer
+│   │   │   ├── statsView.js   # The stats box: ping, FPS, input lag, packet loss, network graph
 │   │   │   ├── gameInput.js   # Keyboard input handler
 │   │   │   └── components/    # Game UI (ChatBox, GameCanvas, GameStateGUI)
 │   │   ├── rooms/             # Room management
@@ -213,7 +226,7 @@ See `src/themes/themes.js` for the full list of available CSS variables.
 
 ### Logs, crash reports and debug mode
 
-Everything is in **Settings → Debug** (the **Open folder** button opens it). On Windows the folder is `%LOCALAPPDATA%\node-haxball-client\User Data\Debug` (Linux: `~/.config/node-haxball-client/Debug`), useful when the client does not even open:
+Everything is in **Settings → Debug** (the **Open folder** button opens it). On Windows the folder is `%LOCALAPPDATA%\nhcmod\User Data\Debug` (Linux: `~/.config/nhcmod/Debug`), useful when the client does not even open:
 
 - `logs/` — one `.log` per run (the last 15): versions, Windows, CPU, RAM, GPU, the pages visited, rooms joined, created and left (and why they closed), the game renderer (WebGPU or WebGL and its adapter), GPU contexts lost, freezes of 3 seconds or more, warnings and every uncaught error with its stack. Without debug mode, from "info" up.
 - `crashes/<date>/` — one folder per crash (the last 10): `report.txt` (what happened, the system, the screen and room, the relevant settings and the last 300 log lines), `log.txt` (the whole run) and the `.dmp` crash dumps Chromium wrote.

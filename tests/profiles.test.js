@@ -163,6 +163,15 @@ test('bad profile files are refused', () => {
   assert.equal(broken.data.authKey, null);
   const good = parseProfileFile(serializeProfile({ name: 'X', createdAt: 1 }, { authKey: KEY_A }));
   assert.equal(good.data.authKey, KEY_A);
+
+  // A clips folder on a network share is dropped (Windows would send it the player's login); a
+  // local one is kept.
+  for (const folder of ['\\\\attacker.example\\share', '//attacker.example/share', ' \\\\?\\UNC\\x\\y']) {
+    const shared = parseProfileFile(serializeProfile({ name: 'X', createdAt: 1 }, { clips: { enabled: true, folder } }));
+    assert.deepEqual(shared.data.clips, { enabled: true, folder: '' }, folder);
+  }
+  const local = parseProfileFile(serializeProfile({ name: 'X', createdAt: 1 }, { clips: { folder: 'D:\\Clips' } }));
+  assert.equal(local.data.clips.folder, 'D:\\Clips');
   assert.equal(good.createdAt, 1);
   assert.equal(parseProfileFile(JSON.stringify({ type: 'nhc-profile', name: 5, data: {} })).name, '');
 });

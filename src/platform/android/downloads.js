@@ -1,6 +1,6 @@
 // Android's WebView ignores downloads (<a download href="blob:...">), which is how the app and the
 // plugins save files (replays, clips, stadiums). This sends them to FilesPlugin.java, which saves
-// them in Download/Node Haxball Client and shows where.
+// them in Download/NHCmod and shows where.
 import { registerPlugin } from "@capacitor/core";
 import { bytesToBase64 } from "./haxNet.js";
 import { t } from "../../i18n/index.js";

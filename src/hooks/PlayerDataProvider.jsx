@@ -7,11 +7,14 @@ import { pruneAvatars } from "../features/avatar/avatarStore.js";
 import { emit } from "../features/plugins/clientPlugins.js";
 import { t } from "../i18n/index.js";
 import { migrateResolutionSettings } from "../utils/resolutions.js";
+import { upgradeSettings } from "./settingsMigration.js";
 
-// Settings saved by an older version (this profile's or another one's), brought up to date.
+// Settings saved by an older version (this profile's or another one's), brought up to date: new
+// defaults once (settingsMigration.js), and old window/renderer resolutions.
 function upgradePlayerData(data) {
-  if (!data || typeof data !== "object" || !data.renderer) return data;
-  return { ...data, renderer: migrateResolutionSettings(data.renderer) };
+  const upgraded = upgradeSettings(data);
+  if (!upgraded || typeof upgraded !== "object" || !upgraded.renderer) return upgraded;
+  return { ...upgraded, renderer: migrateResolutionSettings(upgraded.renderer) };
 }
 
 const avatarOf = (data) => data?.renderer?.playerAvatarTexturePath ?? null;

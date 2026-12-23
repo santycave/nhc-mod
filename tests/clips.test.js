@@ -391,8 +391,8 @@ test('the clip store saves, lists newest first, reads and deletes clips in its f
   try {
     const store = createClipStore({ fs, path, os: { homedir: () => home } });
     assert.equal(store.hasFolder, true);
-    assert.equal(store.folderOf(''), path.join(home, 'Documents', 'Haxball Clips'));
-    assert.equal(store.folderOf('  '), path.join(home, 'Documents', 'Haxball Clips'));
+    assert.equal(store.folderOf(''), path.join(home, 'Documents', 'NHCmod Clips'));
+    assert.equal(store.folderOf('  '), path.join(home, 'Documents', 'NHCmod Clips'));
     assert.equal(store.folderOf(dir), dir);
     assert.deepEqual(store.list(''), [], 'no folder yet: no clips');
 
@@ -426,7 +426,7 @@ test('the clip store saves, lists newest first, reads and deletes clips in its f
     assert.deepEqual(store.list(dir).map((c) => c.name), [second.name]);
 
     store.save(new Uint8Array([1, 2, 3]), 'Goal', '');
-    assert.equal(store.list('').length, 1, 'an empty folder setting uses Documents/Haxball Clips');
+    assert.equal(store.list('').length, 1, 'an empty folder setting uses Documents/NHCmod Clips');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(home, { recursive: true, force: true });

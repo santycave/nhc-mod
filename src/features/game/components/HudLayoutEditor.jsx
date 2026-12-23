@@ -6,39 +6,34 @@ import Toggle from "../../../components/Toggle.jsx";
 import SliderOption from "../../../components/SliderOption.jsx";
 import SelectOption from "../../../components/SelectOption.jsx";
 import { t, useT } from "../../../i18n/index.js";
-import { isNW } from "../../../platform/index.js";
-import { isHudHidden } from "../../plugins/clientPlugins.js";
 import { HudBar } from "./GameStateGUI.jsx";
 import { useAreaSize } from "./useAreaSize.js";
 import { setHudPreview } from "../hudPreview.js";
+import { GRAPH } from "../statsBox.js";
+import { drawStatsGraph, statsTexts } from "../statsView.js";
 import {
   ANCHORS,
   BAR_ELEMENTS,
   HUD_ELEMENTS,
-  NET_GRAPH_SIZE,
-  TEXT_ELEMENTS,
-  TEXT_FONT_SIZE,
+  STATS_TOGGLES,
   anchorFractions,
   defaultHudElement,
-  hasQualityColor,
-  hudAnchorPoint,
-  hudViewSize,
+  hudFreeStyle,
   isBarElement,
   placeHudBox,
   resetHudElement,
   resetHudLayout,
   resolveHudLayout,
   sameHudElement,
+  setStatsToggles,
   snapHudBox,
 } from "../hudLayout.js";
 import "../../../assets/css/hud.css";
 
 const SNAP_PX = 6;
-// The renderer's texts as they look with a good connection.
-const SAMPLE_TEXT = { fps: "FPS: 60", inputLag: "Input Lag: 0.00ms", netGraph: "Ping: 35ms  (max 48)", packetLoss: "Packet Loss: 0%" };
-const QUALITY_SAMPLE_COLOR = { netGraph: "#33ff33", packetLoss: "#8ed2ab" };
-const SAMPLE_PINGS = [32, 35, 31, 38, 44, 36, 33, 30, 41, 52, 47, 39, 35, 34, 36, 70, 58, 42, 37, 33, 31, 35, 38, 36, 34, 40, 45, 39, 35, 33];
-const FLEX_ALIGN = { 0: "flex-start", 0.5: "center", 1: "flex-end" };
+// The stats box with a good connection: 32 pings (the graph's width), one of them with no answer.
+const SAMPLE_PINGS = [32, 35, 31, 38, 44, 36, 33, 30, 41, 52, 47, 39, 35, 34, 36, -1, 58, 42, 37, 33, 31, 35, 38, 36, 34, 40, 45, 39, 35, 33, 36, 48];
+const drawSampleGraph = (canvas) => canvas && drawStatsGraph(canvas, SAMPLE_PINGS);
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -47,10 +42,7 @@ function elementLabel(id) {
   switch (id) {
     case "scoreboard": return t("Scoreboard");
     case "timer": return t("Timer");
-    case "fps": return t("FPS counter");
-    case "inputLag": return t("Input lag");
-    case "netGraph": return t("Network graph");
-    case "packetLoss": return t("Packet loss");
+    case "stats": return t("Stats box");
     default: return id;
   }
 }
@@ -70,28 +62,69 @@ function anchorLabel(anchor) {
   }
 }
 
-// The ping text with the bars under it, as the renderer draws the network graph.
-function NetGraphSample({ scale }) {
-  const { width, height, textHeight } = NET_GRAPH_SIZE;
-  const barWidth = width / SAMPLE_PINGS.length;
+function statsToggleTitle(toggle) {
+  switch (toggle) {
+    case "showNetGraph": return t("Show Network Graph (ping)");
+    case "showFPS": return t("Show FPS counter");
+    case "showInputLag": return t("Show Input Lag");
+    case "showPacketLoss": return t("Show packet loss");
+    default: return toggle;
+  }
+}
+
+function statsToggleHelp(toggle) {
+  switch (toggle) {
+    case "showNetGraph": return t("Ping: the median and the highest of your last pings, in ms, as HaxBall shows them. Under it the network graph: a column per ping (one a second), red for a ping that got no answer. Only in rooms you join.");
+    case "showInputLag": return t("Time from a key or mouse press to the client drawing the frame that includes it, in ms, averaged over the last 10 presses. The screen takes a little longer to show that frame.");
+    case "showPacketLoss": return t("Pings with no answer (or answered after a newer one) among the last 32, the red columns of the network graph. Only in rooms you join.");
+    default: return undefined;
+  }
+}
+
+// The switches of the lines of the stats box, for Settings > Game view and the HUD editor.
+// values: anything with showNetGraph, showFPS, showInputLag and showPacketLoss (player.renderer, or
+// the stats element of a layout); onChange(toggle, value).
+export function StatsToggles({ values, onChange }) {
+  useT();
+  const defaults = defaultHudElement("stats");
+  return STATS_TOGGLES.map((toggle) => (
+    <Toggle
+      key={toggle}
+      title={statsToggleTitle(toggle)}
+      help={statsToggleHelp(toggle)}
+      value={values?.[toggle] ?? defaults[toggle]}
+      defaultValue={defaults[toggle]}
+      onChange={(value) => onChange(toggle, value)}
+    />
+  ));
+}
+
+// The stats box with sample values, as the renderer shows it (statsView.js). Hidden (no line on),
+// it shows every line, faded, so it can still be placed.
+function StatsSample({ item, elementProps }) {
+  const shows = (toggle) => !item.visible || item[toggle];
   return (
-    <>
-      <span style={{ height: textHeight * scale, lineHeight: `${textHeight * scale}px` }}>{SAMPLE_TEXT.netGraph}</span>
-      <svg className="hud-net-bars" width={width * scale} height={height * scale} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
-        {SAMPLE_PINGS.map((ms, i) => {
-          const barHeight = Math.max(1, (Math.min(ms, 250) / 250) * height);
-          return <rect key={i} x={i * barWidth} y={height - barHeight} width={barWidth} height={barHeight} fill={ms < 60 ? "#33ff33" : "#ffff33"} />;
-        })}
-      </svg>
-    </>
+    <div {...elementProps} className={classes("stats-view-container", elementProps.className)} style={hudFreeStyle(item)}>
+      <div className="stats-view">
+        {shows("showNetGraph") && <p>{statsTexts.ping(35, 48)}</p>}
+        {shows("showFPS") && <p>{statsTexts.fps(60)}</p>}
+        {shows("showInputLag") && <p>{statsTexts.inputLag(4.2)}</p>}
+        {shows("showPacketLoss") && <p>{statsTexts.packetLoss(3)}</p>}
+        {shows("showNetGraph") && (
+          <div className="graph">
+            <canvas ref={drawSampleGraph} width={GRAPH.columns} height={GRAPH.height} />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
 // Full-screen editor for the in-game HUD: drag the elements to move them (they snap to the edges,
-// the center and each other), and set each one's visibility, size, opacity and color in the panel.
+// the center and each other), and set each one's visibility, size and opacity in the panel.
 // Over a live game (room with a game running) the game shows the changes as they are made.
-// hud: player.hud; renderer: player.renderer (show* toggles, resolution); room: the room, if any.
-// onSave(layout) gets the resolved layout (see hudLayout.js savedHudLayout / hudToggles).
+// hud: player.hud; renderer: player.renderer (the show* toggles of the stats box); room: the room,
+// if any. onSave(layout) gets the resolved layout (see hudLayout.js savedHudLayout / hudToggles).
 export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }) {
   useT();
   const [areaRef, area] = useAreaSize();
@@ -108,10 +141,6 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
 
   const live = !!room?.renderer && !!room?.gameState;
   const isHost = !!room?.isHost;
-  const textsHidden = live && isHudHidden();
-  // The renderer lays its texts out in its own resolution, stretched to the screen.
-  const view = hudViewSize(renderer, area.width, area.height, isNW);
-  const unit = { x: area.width / view.width, y: area.height / view.height };
   const dirty = useMemo(
     () => HUD_ELEMENTS.some((id) => !sameHudElement(layout[id], initialLayout[id])),
     [layout, initialLayout],
@@ -138,6 +167,7 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
   };
 
   const update = (id, patch) => setLayout((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  const setStatsToggle = (toggle, value) => setLayout((prev) => ({ ...prev, stats: setStatsToggles(prev.stats, { [toggle]: value }) }));
 
   // An element's box on the editor area (px), as drawn now; null while it is not drawn.
   const boxOf = (id) => {
@@ -159,11 +189,7 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
   };
 
   // The element placed to cover box (editor px), with that anchor or the one for where it is.
-  const placed = (id, item, box, anchor) => {
-    if (isBarElement(id)) return placeHudBox(item, box, area.width, area.height, anchor);
-    const logical = { left: box.left / unit.x, top: box.top / unit.y, width: box.width / unit.x, height: box.height / unit.y };
-    return placeHudBox(item, logical, view.width, view.height, anchor);
-  };
+  const placed = (item, box, anchor) => placeHudBox(item, box, area.width, area.height, anchor);
 
   // Moves the element's box to box: snapped to the edges, the center and the other elements
   // (others: their boxes; null to not snap), and kept inside the area.
@@ -173,7 +199,7 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     left = clamp(left, 0, Math.max(0, area.width - box.width));
     top = clamp(top, 0, Math.max(0, area.height - box.height));
     setGuides(others ? { x: guideX, y: guideY } : null);
-    setLayout((prev) => ({ ...prev, [id]: placed(id, prev[id], { ...box, left, top }) }));
+    setLayout((prev) => ({ ...prev, [id]: placed(prev[id], { ...box, left, top }) }));
   };
 
   const startDrag = (id, e) => {
@@ -214,12 +240,9 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     if (box) moveTo(id, { ...box, left: box.left + delta[0], top: box.top + delta[1] }, null);
   };
 
-  // Over a live game the real element shows under its box: the box only outlines it.
-  const isGhost = (id) => {
-    if (!live || !layout[id].visible) return false;
-    if (isBarElement(id)) return true;
-    return !textsHidden && !(isHost && hasQualityColor(id));
-  };
+  // Over a live game the real top bar shows under its box: the box only outlines it. The real
+  // stats box hides while the editor is open (hud.css): this one, with sample values, takes its place.
+  const isGhost = (id) => live && layout[id].visible && isBarElement(id);
 
   const editableProps = (id) => {
     const item = layout[id];
@@ -256,13 +279,13 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
   // A new anchor that keeps the element where it is.
   const reanchor = (id, anchor) => {
     const box = boxOf(id);
-    setLayout((prev) => ({ ...prev, [id]: box ? placed(id, prev[id], box, anchor) : { ...prev[id], anchor } }));
+    setLayout((prev) => ({ ...prev, [id]: box ? placed(prev[id], box, anchor) : { ...prev[id], anchor } }));
   };
 
   const setInBar = (id, inBar) => {
     if (inBar) return update(id, { inBar: true });
     const box = dragBox(id);
-    setLayout((prev) => ({ ...prev, [id]: box ? placed(id, prev[id], box) : { ...prev[id], inBar: false } }));
+    setLayout((prev) => ({ ...prev, [id]: box ? placed(prev[id], box) : { ...prev[id], inBar: false } }));
   };
 
   const resetSelected = () => {
@@ -312,36 +335,7 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
         <div className="bar-container">
           <HudBar hud={barLayout} red={0} blue={0} overtime={false} m1="0" m2="0" s1="0" s2="0" elementProps={editableProps} />
         </div>
-        {TEXT_ELEMENTS.map((id) => {
-          const text = layout[id];
-          const point = hudAnchorPoint(text, view.width, view.height);
-          const props = editableProps(id);
-          return (
-            <div
-              key={id}
-              {...props}
-              className={classes("hud-edit-text", props.className)}
-              style={{
-                left: point.x * unit.x,
-                top: point.y * unit.y,
-                transform: `translate(${-point.ax * 100}%, ${-point.ay * 100}%) scale(${unit.x}, ${unit.y})`,
-                transformOrigin: `${point.ax * 100}% ${point.ay * 100}%`,
-              }}
-            >
-              <div
-                className="hud-edit-content"
-                style={{
-                  fontSize: TEXT_FONT_SIZE[id] * text.scale,
-                  color: text.color ?? QUALITY_SAMPLE_COLOR[id],
-                  opacity: text.opacity * (text.visible ? 1 : 0.35),
-                  alignItems: FLEX_ALIGN[point.ax],
-                }}
-              >
-                {id === "netGraph" ? <NetGraphSample scale={text.scale} /> : SAMPLE_TEXT[id]}
-              </div>
-            </div>
-          );
-        })}
+        <StatsSample item={layout.stats} elementProps={editableProps("stats")} />
         {guides?.x != null && <div className="hud-guide x" style={{ left: guides.x }} />}
         {guides?.y != null && <div className="hud-guide y" style={{ top: guides.y }} />}
       </div>
@@ -365,19 +359,23 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
               ))}
             </select>
           </div>
-          <Toggle
-            title={t("Visible")}
-            value={item.visible}
-            defaultValue={defaults.visible}
-            onChange={(value) => update(selected, { visible: value })}
-          />
-          {isBar && (
-            <Toggle
-              title={t("In the top bar")}
-              value={item.inBar}
-              defaultValue={defaults.inBar}
-              onChange={(value) => setInBar(selected, value)}
-            />
+          {isBar ? (
+            <>
+              <Toggle
+                title={t("Visible")}
+                value={item.visible}
+                defaultValue={defaults.visible}
+                onChange={(value) => update(selected, { visible: value })}
+              />
+              <Toggle
+                title={t("In the top bar")}
+                value={item.inBar}
+                defaultValue={defaults.inBar}
+                onChange={(value) => setInBar(selected, value)}
+              />
+            </>
+          ) : (
+            <StatsToggles values={item} onChange={setStatsToggle} />
           )}
           {!item.inBar && (
             <SelectOption
@@ -408,25 +406,8 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
             defaultValue={100}
             onChange={(value) => update(selected, { opacity: value / 100 })}
           />
-          {hasQualityColor(selected) && (
-            <Toggle
-              title={t("Color by connection quality")}
-              value={item.color === null}
-              defaultValue={true}
-              onChange={(value) => update(selected, { color: value ? null : QUALITY_SAMPLE_COLOR[selected] })}
-            />
-          )}
-          {!isBar && item.color !== null && (
-            <div className="option-row">
-              <div style={{ flex: 1 }}>{t("Color")}</div>
-              <input type="color" value={item.color} onChange={(e) => update(selected, { color: e.target.value })} />
-              {!hasQualityColor(selected) && item.color !== defaults.color && (
-                <a className="hud-reset-link" onClick={() => update(selected, { color: defaults.color })}>{t("Reset")}</a>
-              )}
-            </div>
-          )}
-          {isHost && hasQualityColor(selected) && (
-            <p className="hud-editor-note">{t("The network graph and packet loss are not shown in rooms you host.")}</p>
+          {isHost && !isBar && (
+            <p className="hud-editor-note">{t("Ping, packet loss and the network graph are not shown in rooms you host.")}</p>
           )}
           <div className="hud-editor-buttons">
             <button type="button" onClick={resetSelected} disabled={sameHudElement(item, resetHudElement(selected, item))}>

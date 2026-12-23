@@ -14,8 +14,10 @@ on:
   push:
     tags: ["v*"]
 
+# Read-only by default: the build jobs run npm install scripts of every dependency, which must not
+# get a token that can change releases. Only "publish" can write.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -28,7 +30,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Tag matches package.json
         run: node scripts/release-manifest.js check-tag "$GITHUB_REF_NAME"
 
@@ -36,18 +40,20 @@ jobs:
     needs: check
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
       - run: node scripts/release-manifest.js set-repo "$env:GITHUB_REPOSITORY"
       - run: npm run zip:win
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: win
-          path: ${{ runner.workspace }}/node-haxball-client-out/node-haxball-client-win.zip
+          path: ${{ runner.workspace }}/nhcmod-out/nhcmod-win.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -55,34 +61,43 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
       - run: node scripts/release-manifest.js set-repo "$GITHUB_REPOSITORY"
       - run: npm run zip:linux
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux
-          path: ${{ runner.workspace }}/node-haxball-client-out/node-haxball-client-linux.zip
+          path: ${{ runner.workspace }}/nhcmod-out/nhcmod-linux.zip
           if-no-files-found: error
           compression-level: 0
 
   publish:
     needs: [windows, linux]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: release
           merge-multiple: true
       - name: Manifest
+        env:
+          # Signs manifest.json (updater/verify.js); required once package.json has "updateKey".
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           node scripts/release-manifest.js set-repo "$GITHUB_REPOSITORY"
           node scripts/release-manifest.js manifest release/manifest.json
@@ -92,7 +107,7 @@ jobs:
         run: |
           prerelease=""
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" release/* --title "node-haxball-client $GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" release/* --title "NHCmod $GITHUB_REF_NAME" \
             --generate-notes --latest=false $prerelease
       - name: Update "latest" (read by the in-app updaters)
         if: ${{ !contains(github.ref_name, '-') }}
@@ -100,6 +115,6 @@ jobs:
           if ! gh release view latest > /dev/null 2>&1; then
             gh release create latest --title "Latest" --notes "Always the newest version. The apps update from here." --target "$GITHUB_SHA"
           fi
-          gh release upload latest release/node-haxball-client-win.zip release/node-haxball-client-linux.zip --clobber
+          gh release upload latest release/nhcmod-win.zip release/nhcmod-linux.zip --clobber
           gh release upload latest release/manifest.json --clobber
           gh release edit latest --notes "Always the newest version ($GITHUB_REF_NAME). The apps update from here."

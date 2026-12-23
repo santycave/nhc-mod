@@ -5,7 +5,7 @@ import { ASSETS, makeManifest, withRepo } from "../scripts/release-manifest.js";
 test("withRepo points every update URL to the repo's latest release", () => {
   const pkg = withRepo({ name: "x", version: "2.0.0", manifestUrl: "old" }, "me/fork");
   assert.equal(pkg.manifestUrl, "https://github.com/me/fork/releases/download/latest/manifest.json");
-  assert.equal(pkg.packages.android.url, "https://github.com/me/fork/releases/download/latest/node-haxball-client-android.apk");
+  assert.equal(pkg.packages.android.url, "https://github.com/me/fork/releases/download/latest/nhcmod-android.apk");
   assert.deepEqual(Object.keys(pkg.packages), Object.keys(ASSETS));
   assert.throws(() => withRepo(pkg, "not a repo"));
 });

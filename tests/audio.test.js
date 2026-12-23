@@ -6,7 +6,10 @@ import {
   normalizeSoundSettings, soundGains, withMasterChange, withSoundChange,
 } from '../src/features/audio/soundSettings.js';
 import { MAX_SOUND_BYTES, checkSoundFile, sniffAudioType } from '../src/features/audio/soundStore.js';
-import { CROWD_GOAL, CROWD_IDLE, CROWD_NEAR, crowdTarget, distanceToSegment, stepCrowd } from '../src/features/audio/crowd.js';
+import {
+  CHEER_END, CROWD_GOAL, CROWD_NEAR, CROWD_SILENT, CUTOFF_MAX, CUTOFF_MIN, GOAL_TICKS, RATE_MAX, ballDanger,
+  crowdCutoff, crowdRate, crowdTarget, dangerAt, goalCheer, segmentDistance, stepCrowd,
+} from '../src/features/audio/crowd.js';
 
 const REF = 'sound:' + 'ab'.repeat(32);
 // The settings an older version saved, merged with today's defaults as useLocalStorageState does.
@@ -180,37 +183,117 @@ const classic = {
     { p0: { x: 370, y: 64 }, p1: { x: 370, y: -64 }, team: 2 },
   ],
 };
-const game = (ball, extra = {}) => ({
-  goalTickCounter: 0, pauseGameTickCounter: 0, stadium: classic,
-  physicsState: { discs: [{ pos: ball }] }, ...extra,
+// A game being played (state 1) with the ball at `pos` (moving `speed` map units per tick).
+const game = (pos, extra = {}, speed = { x: 0, y: 0 }) => ({
+  state: 1, goalTickCounter: 0, pauseGameTickCounter: 0, stadium: classic,
+  physicsState: { discs: pos ? [{ pos, speed }] : [] }, ...extra,
 });
 
 test('distance from a point to a goal line', () => {
-  const a = { x: 0, y: -10 };
-  const b = { x: 0, y: 10 };
-  assert.equal(distanceToSegment({ x: 5, y: 0 }, a, b), 5);
-  assert.equal(distanceToSegment({ x: 0, y: 13 }, a, b), 3);
-  assert.equal(distanceToSegment({ x: 3, y: 4 }, { x: 0, y: 0 }, { x: 0, y: 0 }), 5);
+  assert.equal(segmentDistance(5, 0, 0, -10, 0, 10), 5);
+  assert.equal(segmentDistance(0, 13, 0, -10, 0, 10), 3);
+  assert.equal(segmentDistance(3, 4, 0, 0, 0, 0), 5);
 });
 
-test('the crowd murmurs during a game, swells near a goal and cheers a goal', () => {
+test('the crowd is silent without a game, at the kick-off, paused, at the end and in midfield', () => {
   assert.equal(crowdTarget(null), 0);
-  assert.equal(crowdTarget(game({ x: 0, y: 0 })), CROWD_IDLE);
-  const near = crowdTarget(game({ x: 300, y: 0 }));
-  const nearer = crowdTarget(game({ x: 360, y: 0 }));
-  assert.ok(near > CROWD_IDLE && nearer > near && nearer <= CROWD_NEAR, `${near} ${nearer}`);
-  assert.equal(crowdTarget(game({ x: -370, y: 0 })), CROWD_NEAR);
-  assert.equal(crowdTarget(game({ x: 300, y: 0 }, { goalTickCounter: 120 })), CROWD_GOAL);
-  assert.equal(crowdTarget(game({ x: 360, y: 0 }, { pauseGameTickCounter: 120 })), CROWD_IDLE);
-  assert.equal(crowdTarget(game(null)), CROWD_IDLE, 'no ball');
-  assert.equal(crowdTarget(game({ x: 360, y: 0 }, { stadium: { width: 420, goals: [] } })), CROWD_IDLE, 'no goals');
+  for (const x of [0, 100, -100, 160, -160]) assert.equal(crowdTarget(game({ x, y: 0 })), 0, `x = ${x}`);
+  assert.equal(crowdTarget(game({ x: 0, y: 170 })), 0, 'on a wing in midfield');
+  assert.equal(crowdTarget(game({ x: 360, y: 0 }, { state: 0 })), 0, 'before the kick-off');
+  assert.equal(crowdTarget(game({ x: 360, y: 0 }, { pauseGameTickCounter: 120 })), 0, 'paused');
+  assert.equal(crowdTarget(game({ x: 360, y: 0 }, { state: 3, goalTickCounter: 200 })), 0, 'the game is ending');
+  assert.equal(crowdTarget(game(null)), 0, 'no ball');
+  assert.equal(crowdTarget(game({ x: 360, y: 0 }, { stadium: { width: 420, goals: [] } })), 0, 'no goals');
+  assert.equal(crowdTarget(game({ x: 360, y: 0 }, { stadium: null })), 0, 'no stadium');
+  assert.equal(crowdTarget(game({ x: 360, y: 0 }, { stadium: { goals: [{ team: 1 }] } })), 0, 'a broken goal');
 });
 
-test('the crowd level moves smoothly to its target, rising faster than it calms down', () => {
+test('the crowd grows smoothly as the ball gets near either goal', () => {
+  let previous = 0;
+  for (let x = 0; x <= 370; x += 10) {
+    const level = crowdTarget(game({ x, y: 0 }));
+    assert.equal(crowdTarget(game({ x: -x, y: 0 })), level, `both goals, x = ${x}`);
+    if (x >= 200) assert.ok(level > previous, `rising at x = ${x}`);
+    else assert.ok(level >= previous, `x = ${x}`);
+    assert.ok(level - previous < 0.05, `no jump at x = ${x}`);
+    previous = level;
+  }
+  assert.equal(previous, CROWD_NEAR, 'on the goal line');
+  assert.ok(crowdTarget(game({ x: 300, y: 170 })) > 0, 'a corner');
+  assert.ok(crowdTarget(game({ x: 300, y: 170 })) < crowdTarget(game({ x: 300, y: 0 })), 'in front of the goal');
+  // Relative to the stadium's goals: the middle of a big map, a map played from top to bottom.
+  const big = { goals: [{ p0: { x: -700, y: 90 }, p1: { x: -700, y: -90 } }, { p0: { x: 700, y: 90 }, p1: { x: 700, y: -90 } }] };
+  assert.equal(crowdTarget(game({ x: 300, y: 0 }, { stadium: big })), 0);
+  assert.ok(crowdTarget(game({ x: 650, y: 0 }, { stadium: big })) > 0.4);
+  const vertical = { goals: [{ p0: { x: -60, y: -300 }, p1: { x: 60, y: -300 } }, { p0: { x: -60, y: 300 }, p1: { x: 60, y: 300 } }] };
+  assert.equal(dangerAt(0, 0, vertical.goals), 0);
+  assert.ok(dangerAt(0, 280, vertical.goals) > dangerAt(0, 220, vertical.goals));
+  assert.equal(dangerAt(0, -300, vertical.goals), 1);
+});
+
+test('a ball moving fast toward a goal makes the crowd react before it gets there', () => {
+  const still = ballDanger({ pos: { x: 200, y: 0 }, speed: { x: 0, y: 0 } }, classic.goals);
+  const shot = ballDanger({ pos: { x: 200, y: 0 }, speed: { x: 9, y: 0 } }, classic.goals);
+  assert.ok(shot > still + 0.3, `${still} ${shot}`);
+  assert.equal(ballDanger({ pos: { x: 200, y: 0 }, speed: { x: -9, y: 0 } }, classic.goals), still, 'moving away');
+  assert.equal(ballDanger({ pos: { x: 0, y: 0 }, speed: { x: 9, y: 0 } }, classic.goals), 0, 'a shot from midfield');
+  assert.equal(ballDanger({ pos: { x: 200, y: 0 } }, classic.goals), still, 'no speed');
+  assert.equal(ballDanger(null, classic.goals), 0);
+});
+
+test('a goal brings a cheer that is louder and brighter than any attack, calming down by the kick-off', () => {
+  assert.equal(crowdTarget(game({ x: 380, y: 0 }, { state: 2, goalTickCounter: GOAL_TICKS })), CROWD_GOAL);
+  assert.ok(CROWD_GOAL >= 2 * CROWD_NEAR);
+  assert.equal(goalCheer(100), CROWD_GOAL, 'still cheering after 50 ticks');
+  let previous = CROWD_GOAL;
+  for (let ticks = GOAL_TICKS; ticks >= 0; ticks--) {
+    const level = goalCheer(ticks);
+    assert.ok(level <= previous && previous - level < 0.05, `${ticks} ticks left`);
+    previous = level;
+  }
+  assert.equal(previous, CHEER_END);
+  // Brighter (the filter opens) and a little higher as it gets louder.
+  assert.equal(crowdCutoff(0), CUTOFF_MIN);
+  assert.equal(crowdCutoff(CROWD_GOAL), CUTOFF_MAX);
+  assert.ok(crowdCutoff(CROWD_NEAR) < CUTOFF_MAX / 4);
+  assert.equal(crowdRate(0), 1);
+  assert.equal(crowdRate(CROWD_GOAL), RATE_MAX);
+  assert.ok(crowdRate(0.3) > 1 && crowdRate(0.3) < crowdRate(0.6));
+  assert.equal(crowdCutoff(-1), CUTOFF_MIN);
+  assert.equal(crowdRate(2), RATE_MAX);
+});
+
+test('the crowd level moves smoothly to its target: quick to cheer a goal, slower to rise and to calm down', () => {
   assert.equal(stepCrowd(0.5, 0.5, 1), 0.5);
-  const up = stepCrowd(0, 1, 0.1);
-  const down = 1 - stepCrowd(1, 0, 0.1);
-  assert.ok(up > 0 && up < 1 && down > 0 && up > down, `${up} ${down}`);
+  const cheer = stepCrowd(0, CROWD_GOAL, 0.1);
+  const rise = stepCrowd(0, CROWD_NEAR, 0.1) / CROWD_NEAR;
+  const fall = 1 - stepCrowd(1, 0, 0.1);
+  assert.ok(cheer < 0.5 && cheer > rise && rise > fall && fall > 0, `${cheer} ${rise} ${fall}`);
   assert.ok(Math.abs(stepCrowd(0, 1, 60) - 1) < 1e-9);
   assert.equal(stepCrowd(0.3, 1, -5), 0.3, 'no time passed');
+});
+
+test('an attack and a goal, updated 10 times a second: no jumps, a clear cheer, silent soon after the reset', () => {
+  // 2 s of the ball going from the center into a goal, 2.5 s with the ball in the net, then the
+  // kick-off.
+  const states = [];
+  for (let i = 0; i < 20; i++) states.push(game({ x: 370 * i / 20, y: 0 }, {}, { x: 3, y: 0 }));
+  for (let i = 0; i < 25; i++) states.push(game({ x: 380, y: 0 }, { state: 2, goalTickCounter: GOAL_TICKS - 6 * i }));
+  for (let i = 0; i < 40; i++) states.push(game({ x: 0, y: 0 }, { state: 0 }));
+  let level = 0;
+  const levels = states.map((state) => {
+    const target = crowdTarget(state);
+    const next = stepCrowd(level, target, 0.1);
+    // Each update goes less than halfway to its target (and a quarter of it with the danger).
+    assert.ok(Math.abs(next - level) <= Math.abs(target - level) * (state.state === 2 ? 0.5 : 0.25) + 1e-12);
+    level = next;
+    return level;
+  });
+  assert.equal(levels[7], 0, 'silent in midfield');
+  const beforeGoal = levels[19];
+  assert.ok(beforeGoal > 0.3 && beforeGoal < CROWD_NEAR, `${beforeGoal}`);
+  assert.ok(levels[24] > 0.9 && levels[24] - beforeGoal > 0.5, `cheer ${levels[24]}`);
+  assert.ok(levels[44] < 0.6, 'calming down by the reset');
+  assert.ok(levels[44 + 25] < 10 * CROWD_SILENT, `${levels[44 + 25]} 2.5 s after the reset`);
+  assert.ok(levels[44 + 40] < CROWD_SILENT, `${levels[44 + 40]} 4 s after the reset`);
 });

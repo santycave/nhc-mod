@@ -1,4 +1,7 @@
 export default {
+    // Which one-time updates of older settings this profile already had (settingsMigration.js):
+    // a new profile starts with the current defaults, so with all of them.
+    settingsVersion: 1,
     name: null,
     authKey: null,
     geo: null,
@@ -10,7 +13,7 @@ export default {
     // enabled: keep them in memory and save one with the hotkey or the in-game button;
     // autoGoal: save one after every goal (keeps the buffer running even when enabled is off);
     // seconds: clip length (5-120); goalDelay: seconds kept after a goal (0-10);
-    // hotkey: KeyboardEvent.code values; folder: desktop folder ("" = Documents/Haxball Clips).
+    // hotkey: KeyboardEvent.code values; folder: desktop folder ("" = Documents/NHCmod Clips).
     clips: {
       enabled: false,
       autoGoal: false,
@@ -52,10 +55,16 @@ export default {
       showTeamColors: true,
       showAvatars: true,
       showChatIndicators: true,
+      // The lines of the stats box at the bottom left of the game (see src/features/game/statsView.js):
+      // FPS, input lag, ping with the network graph, and packet loss.
       showFPS: true,
       showInputLag: true,
       showNetGraph: true,
-      targetFPS: 80,
+      showPacketLoss: true,
+      // FPS limit: "monitor" (the refresh rate of the monitor the window is on), "unlimited" or
+      // "custom" (targetFPS). See utils/refreshRate.js.
+      fpsLimit: "monitor",
+      targetFPS: 144,
       // "windowed" or "fullscreen" (older "borderless"/"exclusive" are fullscreen, see utils/resolutions.js).
       displayMode: 'windowed',
       // Renderer resolution: the game is drawn at this size ("1280x720") and stretched to the game
@@ -64,13 +73,15 @@ export default {
       // Size of the desktop window in windowed mode; "native" = maximized.
       windowResolution: 'native',
       zoomCoeff: 1.0,
-      immediateRender: false,
+      // Draw a frame as soon as a game key is pressed, without waiting for the FPS limit.
+      immediateRender: true,
       extrapolationCache: true,
       playerAvatarTexturePath: null
     },
-    // In-game HUD layout, arranged in Settings > Video > Edit HUD (see src/features/game/hudLayout.js):
-    // elements: { [element]: { visible, inBar, anchor, x, y, scale, opacity, color } }. Empty: the
-    // classic layout. FPS, input lag and network graph are shown or hidden by renderer.show*.
+    // In-game HUD layout, arranged in Settings > Game view > Edit HUD (see
+    // src/features/game/hudLayout.js): elements: { scoreboard, timer, stats: { visible, inBar,
+    // anchor, x, y, scale, opacity } }. Empty: the classic layout. The lines of the stats box are
+    // shown or hidden by renderer.show*.
     hud: {
       elements: {},
     },
@@ -110,16 +121,18 @@ export default {
       hockeyOutside: { image: "default", custom: null, scale: 2 },
     },
     // Room list: column it is sorted by (name, players, distance), direction, the distance filter in
-    // km (0 = no limit), the password/full/empty filters ("all", "only" or "hide" those rooms), the
-    // countries shown (flag codes, [] = all) and the list shown: "all", "favorites" or "recent"
-    // (see src/features/rooms/roomListView.js; favorites and visits are not per profile: savedRooms.js).
+    // km (0 = no limit), the "Show locked/full/empty" toggles (true shows the rooms with a password,
+    // the full ones, the empty ones; older profiles have "all", "only" or "hide", read by
+    // showsRooms), the countries shown (flag codes, [] = all) and the list shown: "all",
+    // "favorites" or "recent" (see src/features/rooms/roomListView.js; favorites and visits are not
+    // per profile: savedRooms.js).
     roomList: {
       sortBy: "distance",
       descending: false,
       maxDistance: 0,
-      password: "all",
-      full: "all",
-      empty: "all",
+      password: true,
+      full: true,
+      empty: true,
       flags: [],
       view: "all",
     },
@@ -154,23 +167,16 @@ export default {
     },
 
     // Discord Rich Presence (src/features/discord, desktop only): what your Discord profile shows
-    // while you use the client. clientId: the Discord application whose name Discord shows (none:
-    // presence off); largeImage/smallImage: an image of that application (its asset key) or an
-    // https URL, with their hover texts; details/state: own texts for the two lines shown while in
-    // a room ("" = the client's), with {room}, {players}, {max}, {score} and {status}.
+    // while you use the client, under NHCmod's own Discord application. largeImage: an https link
+    // to an image of your own ("" = NHCmod's logo). Older versions also saved clientId, smallImage,
+    // smallText, largeText, details and state: they are ignored now (see normalizeDiscordSettings).
     discord: {
-      enabled: false,
-      clientId: "",
+      enabled: true,
       largeImage: "",
-      largeText: "",
-      smallImage: "",
-      smallText: "",
       showRoomName: true,
       showPlayers: true,
       showElapsed: true,
       showScore: true,
       showJoinButton: false,
-      details: "",
-      state: "",
     },
 }

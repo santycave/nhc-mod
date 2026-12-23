@@ -430,7 +430,7 @@ export default function sandboxWrapper(API){
             get: ()=>recaptchaRequired,
             set: (value)=>{
               recaptchaRequired = value;
-              _onRoomRecaptchaModeChange?.(value);
+              room._onRoomRecaptchaModeChange?.(value);
             }
           },
           name: {
@@ -576,6 +576,7 @@ export default function sandboxWrapper(API){
           setPlayerAvatar: (id, value, headless)=>sandbox.setPlayerAvatar(headless, value, id),
           setChatIndicatorActive: (active)=>sandbox.setPlayerChatIndicator(active, sandbox.controlledPlayerId),
           setTeamColors: (teamId, angle, ...colors)=>sandbox.setTeamColors(teamId, angle, colors, sandbox.controlledPlayerId),
+          setKickRateLimit: (min, rate, burst)=>sandbox.setKickRateLimit(min, rate, burst, sandbox.controlledPlayerId),
           setUnlimitedPlayerCount: (on)=>(unlimitedPlayerCount=on),
           setFakePassword: (on)=>(fakePassword=on),
           getPlayer: (id)=>sandbox.state.getPlayer(id),

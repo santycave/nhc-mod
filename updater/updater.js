@@ -6,21 +6,24 @@ import process from 'node:process';
 import stream from 'node:stream';
 
 import fsp from 'node:fs/promises';
-import { deleteSync } from 'del';
+import crypto from 'node:crypto';
 import semver from 'semver';
-import axios from 'axios';
 import AdmZip from 'adm-zip';
 import https from "https";
+import { MAX_PACKAGE_BYTES, MAX_REDIRECTS, checkInstallTarget, checkManifest, isAllowedDownloadUrl, packageFor } from './verify.js';
 
 let platform = process.platform;
 platform = /^win/.test(platform) ? 'win' : /^darwin/.test(platform) ? 'mac' : 'linux' + (process.arch == 'ia32' ? '32' : '64');
 
-function fetchManifest(url) {
+const USER_AGENT = "NHCmod-updater";
+
+function fetchManifest(url, redirectsLeft = MAX_REDIRECTS) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { "User-Agent": "node-haxball-client-updater" } }, (res) => {
+    https.get(url, { headers: { "User-Agent": USER_AGENT } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
-        return resolve(fetchManifest(res.headers.location));
+        if (redirectsLeft <= 0) return reject(new Error("Too many redirects"));
+        return resolve(fetchManifest(new URL(res.headers.location, url).href, redirectsLeft - 1));
       }
       if (res.statusCode !== 200) {
         res.resume();
@@ -36,6 +39,25 @@ function fetchManifest(url) {
           reject(new Error(`Invalid manifest JSON: ${e.message}`));
         }
       });
+    }).on("error", reject);
+  });
+}
+
+// The response of a package download: https only, from GitHub releases, every redirect checked.
+function getPackage(url, redirectsLeft = MAX_REDIRECTS) {
+  return new Promise((resolve, reject) => {
+    if (!isAllowedDownloadUrl(url)) return reject(new Error(`Refusing to download the update from ${url}`));
+    https.get(url, { headers: { "User-Agent": USER_AGENT } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        if (redirectsLeft <= 0) return reject(new Error("Too many redirects"));
+        return resolve(getPackage(new URL(res.headers.location, url).href, redirectsLeft - 1));
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error(`HTTP error: ${res.statusCode}`));
+      }
+      resolve(res);
     }).on("error", reject);
   });
 }
@@ -103,6 +125,8 @@ class Updater {
     
     fetchManifest(this.#manifest.manifestUrl)
     .then((data) => {
+      // Signed by the release key when package.json has "updateKey" (see verify.js).
+      checkManifest(data, this.#manifest);
       const latestVersion = data.version;
       cb(null, semver.gt(latestVersion, currentVersion), data);
     })
@@ -136,33 +160,31 @@ class Updater {
    */
   async download(newManifest, onProgress) {
     const manifest = newManifest ?? this.#manifest;
-    const url = manifest.packages[platform].url;
-    const filename = decodeURI(path.basename(url))
-    const destinationPath = path.resolve(this.options.temporaryDirectory, filename);
+    const pkg = packageFor(manifest, platform, this.#manifest);
+    // A folder of its own each time: a fixed name in a shared temp folder could be prepared by
+    // someone else (Linux) or left half-written by an earlier try.
+    const dir = fs.mkdtempSync(path.join(this.options.temporaryDirectory, 'nhc-update-'));
+    const destinationPath = path.join(dir, 'package.zip');
 
-    const writeStream = fs.createWriteStream(destinationPath);
-
-    const response = await axios({
-      method: 'get',
-      url: url,
-      responseType: 'stream',
-      adapter: 'http'
-    });
+    const response = await getPackage(pkg.url);
     const totalBytes = parseInt(response.headers['content-length'], 10) || 0;
-    let receivedBytes = 0;
-
-    if (onProgress) {
-      response.data.on('data', (chunk) => {
-        receivedBytes += chunk.length;
-        if (totalBytes > 0) {
-          const percent = Math.round((receivedBytes * 100) / totalBytes);
-          onProgress(percent);
-        }
-      });
+    if (totalBytes > MAX_PACKAGE_BYTES || (pkg.size && totalBytes && totalBytes !== pkg.size)) {
+      response.destroy();
+      throw new Error(`Unexpected update size: ${totalBytes} bytes`);
     }
+    const hash = crypto.createHash('sha256');
+    let receivedBytes = 0;
+    response.on('data', (chunk) => {
+      receivedBytes += chunk.length;
+      hash.update(chunk);
+      if (receivedBytes > MAX_PACKAGE_BYTES) response.destroy(new Error('The update is too big'));
+      if (onProgress && totalBytes > 0) onProgress(Math.round((receivedBytes * 100) / totalBytes));
+    });
 
-    await stream.promises.pipeline(response.data, writeStream);
+    await stream.promises.pipeline(response, fs.createWriteStream(destinationPath));
 
+    if (pkg.size && receivedBytes !== pkg.size) throw new Error('The update download is incomplete');
+    if (pkg.sha256 && hash.digest('hex') !== pkg.sha256) throw new Error('The update download does not match the released package');
     return destinationPath;
   }
 
@@ -246,9 +268,7 @@ class Updater {
      * Note: if this doesn't work, try `gui.Shell.openItem(execPath)` (see [node-webkit Shell](https://github.com/rogerwang/node-webkit/wiki/Shell)).
      */
   run(execPath, args, options) {
-    var arg = arguments;
-    if (platform.indexOf('linux') === 0) arg[0] = path.dirname(arg[0]);
-    pRun[platform].apply(this, arg);
+    pRun[platform].apply(this, arguments);
   }
 }
 
@@ -258,8 +278,9 @@ class Updater {
  * @param {string} temporaryDirectory
  * @return {string}
  */
-var getZipDestinationDirectory = function (zipPath, temporaryDirectory) {
-  return path.join(temporaryDirectory, path.basename(zipPath, path.extname(zipPath)));
+var getZipDestinationDirectory = function (zipPath) {
+  // Next to the zip, in the download's own temp folder.
+  return path.join(path.dirname(zipPath), 'app');
 },
 
   /**
@@ -268,7 +289,8 @@ var getZipDestinationDirectory = function (zipPath, temporaryDirectory) {
    * @return {string}
    */
   getExecPathRelativeToPackage = function (manifest) {
-    var execPath = manifest.packages[platform] && manifest.packages[platform].execPath;
+    // A plain file name (verify.js): the manifest can't point outside the package.
+    var execPath = packageFor(manifest, platform).execPath;
 
     if (execPath) {
       return execPath;
@@ -356,17 +378,16 @@ var pUnpack = {
   /**
    * @private
    */
-  win: function (filename, cb, manifest, temporaryDirectory) {
-    var destinationDirectory = getZipDestinationDirectory(filename, temporaryDirectory)
+  win: function (filename, cb, manifest) {
+    var destinationDirectory = getZipDestinationDirectory(filename)
     try {
-      if (fs.existsSync(destinationDirectory)) {
-        deleteSync(destinationDirectory, { force: true });
-      }
+      fs.rmSync(destinationDirectory, { recursive: true, force: true });
 
       const zip = new AdmZip(filename);
       zip.extractAllTo(destinationDirectory, true);
 
       const execPath = path.join(destinationDirectory, getExecPathRelativeToPackage(manifest));
+      if (!fs.existsSync(execPath)) throw new Error(`The update has no ${path.basename(execPath)}`);
       cb(null, execPath);
     } catch (err) {
       cb(err);
@@ -375,12 +396,10 @@ var pUnpack = {
   /**
    * @private
    */
-  linux32: function (filename, cb, manifest, temporaryDirectory) {
-    var destinationDirectory = getZipDestinationDirectory(filename, temporaryDirectory)
+  linux32: function (filename, cb, manifest) {
+    var destinationDirectory = getZipDestinationDirectory(filename)
     try {
-      if (fs.existsSync(destinationDirectory)) {
-        deleteSync(destinationDirectory, { force: true });
-      }
+      fs.rmSync(destinationDirectory, { recursive: true, force: true });
 
       const zip = new AdmZip(filename);
       zip.extractAllTo(destinationDirectory, true);
@@ -388,7 +407,7 @@ var pUnpack = {
       chmodRecursive(destinationDirectory, '755');
 
       const execPath = path.join(destinationDirectory, getExecPathRelativeToPackage(manifest));
-      //fs.chmodSync(execPath, '755');
+      if (!fs.existsSync(execPath)) throw new Error(`The update has no ${path.basename(execPath)}`);
       cb(null, execPath);
     } catch (err) {
       cb(err);
@@ -423,12 +442,16 @@ var pRun = {
   /**
    * @private
    */
-  linux32: function (appPath, args, options, cb) {
-    var appExec = path.join(appPath, path.basename(this.getAppExec()));
-    fs.chmodSync(appExec, '755')
-    if (!options) options = {};
-    options.cwd = appPath;
-    return run(appPath + "/" + path.basename(this.getAppExec()), args, options, cb);
+  linux32: function (execPath, args, options, cb) {
+    // The executable it is given: the new version's may have another name than the running one.
+    try {
+      fs.chmodSync(execPath, '755');
+    } catch (err) {
+      if (cb) cb(err);
+      return null;
+    }
+    options = { ...options, cwd: path.dirname(execPath) };
+    return run(execPath, args, options, cb);
   }
 };
 
@@ -533,6 +556,27 @@ function copyAppDir(from, to, cb) {
     .catch((err) => cb(err));
 }
 
+// Windows: the executable of the app's old name (node-haxball-client.exe), left in the folder by
+// the first update to NHCmod, is replaced by a copy of the new one, so shortcuts and pinned
+// taskbar icons made for it keep starting the app (an NW.js executable must match its nw.dll).
+// Linux ships a launcher script with the old name instead (scripts/legacy-launcher.sh).
+const LEGACY_EXECUTABLES = ['node-haxball-client.exe'];
+function refreshLegacyExecutables(dir, execName) {
+  for (const name of LEGACY_EXECUTABLES) {
+    const legacy = path.join(dir, name);
+    if (name === execName || !fs.existsSync(legacy)) continue;
+    try {
+      fs.copyFileSync(path.join(dir, execName), legacy);
+    } catch (err) {
+      console.error(`Could not update ${name}:`, err.message);
+    }
+  }
+}
+
+// The new version is copied over the installed one, without deleting anything first: the install
+// folder may hold the player's own files (themes, resolutions.json), or other files when the zip
+// was unpacked into a folder like Downloads. checkInstallTarget refuses folders that are not an
+// installed copy of the app.
 var pInstall = {
   /**
    * @private
@@ -545,44 +589,30 @@ var pInstall = {
    */
   win: function (to, cb) {
     var self = this;
-    var errCounter = 50;
-    deleteApp(appDeleted);
-
-    function appDeleted(err) {
-      if (err) {
-        errCounter--;
-        if (errCounter > 0) {
-          setTimeout(function () {
-            deleteApp(appDeleted);
-          }, 100);
-        } else {
-          return cb(err);
-        }
-      }
-      else {
-        copyAppDir(self.getAppPath(), to, appCopied);
-      }
+    try {
+      to = checkInstallTarget(to);
+    } catch (err) {
+      return cb(err);
     }
-    function deleteApp(cb) {
-      try {
-        deleteSync(to + '/**/*', { force: true });
-        cb(null);
-      } catch (err) {
+    // The old version may still be closing and holding its files: try for a few seconds.
+    var triesLeft = 50;
+    (function tryCopy() {
+      copyAppDir(self.getAppPath(), to, function (err) {
+        if (err && --triesLeft > 0) return setTimeout(tryCopy, 200);
+        if (!err) refreshLegacyExecutables(to, path.basename(process.execPath));
         cb(err);
-      }
-    }
-    function appCopied(err) {
-      if (err) {
-        setTimeout(deleteApp, 100, appDeleted);
-        return
-      }
-      cb();
-    }
+      });
+    })();
   },
   /**
    * @private
    */
   linux32: function (to, cb) {
+    try {
+      to = checkInstallTarget(to);
+    } catch (err) {
+      return cb(err);
+    }
     copyAppDir(this.getAppPath(), to, cb);
   }
 };

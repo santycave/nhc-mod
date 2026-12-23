@@ -19,11 +19,17 @@ export function encodeFrame(op, payload) {
   return frame;
 }
 
+// Discord's answers are a few KB: a bigger frame is not Discord, and is not buffered.
+export const MAX_FRAME_BYTES = 64 * 1024;
+
 // Splits what the socket receives into frames: a chunk may hold part of a frame or several of them.
-// onFrame({ op, data }) gets each one; data is null when its body is not valid JSON.
-export function createFrameDecoder(onFrame) {
+// onFrame({ op, data }) gets each one; data is null when its body is not valid JSON. A frame
+// claiming more than MAX_FRAME_BYTES calls onInvalid() once and the rest is ignored.
+export function createFrameDecoder(onFrame, onInvalid = () => {}) {
   let pending = new Uint8Array(0);
+  let invalid = false;
   return (chunk) => {
+    if (invalid) return;
     const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
     const joined = new Uint8Array(pending.length + bytes.length);
     joined.set(pending, 0);
@@ -33,7 +39,13 @@ export function createFrameDecoder(onFrame) {
       const view = new DataView(pending.buffer, pending.byteOffset, pending.byteLength);
       const op = view.getInt32(0, true);
       const length = view.getInt32(4, true);
-      if (length < 0 || pending.length < HEADER_BYTES + length) break;
+      if (length < 0 || length > MAX_FRAME_BYTES) {
+        invalid = true;
+        pending = new Uint8Array(0);
+        onInvalid();
+        return;
+      }
+      if (pending.length < HEADER_BYTES + length) break;
       let data = null;
       try {
         data = JSON.parse(decoder.decode(pending.subarray(HEADER_BYTES, HEADER_BYTES + length)));

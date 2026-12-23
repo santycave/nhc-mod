@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { BUILTIN_THEMES, DEFAULT_THEME_ID } from './themes.js';
 import { expandThemeVariables } from './themeUtils.js';
-import { parseThemeFile, planThemeImport, uniqueThemeId } from './themeIds.js';
+import { parseThemeFile, planThemeImport, sanitizeThemeVariables, uniqueThemeId } from './themeIds.js';
 import { backgroundVariables, themeBackground } from './themeBackground.js';
 import defaultBackgroundUrl from '../assets/images/bg.png';
 
@@ -49,9 +49,10 @@ function loadCustomThemesFromDisk() {
     for (const file of files) {
       try {
         const data = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
-        if (data && data.id && data.variables) {
-          data.builtIn = false;
-          themes[data.id] = data;
+        // The same checks as an imported theme: a file put in the folder by hand is not trusted more.
+        const variables = sanitizeThemeVariables(data?.variables);
+        if (data && data.id && variables) {
+          themes[data.id] = { ...data, variables, builtIn: false };
         }
       } catch (e) {
         console.warn(`Failed to load theme file ${file}:`, e);

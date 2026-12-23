@@ -4,6 +4,7 @@ import Game from "../game/Game.jsx";
 import useRoomCreate from "../../hooks/useRoomCreate.jsx";
 import Recaptcha from "./Recaptcha.jsx";
 import Popup from "../../components/Popup.jsx";
+import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Toggle from "../../components/Toggle.jsx";
 import countries from "../../components/settingsTabs/MiscComponents/countries.json";
 import MapPicker from "./create/MapPicker.jsx";
@@ -13,7 +14,8 @@ import {
   normalizeCreateRoomSettings, scriptSize,
 } from "./create/createRoomSettings.js";
 import { LATITUDE_LIMIT, LONGITUDE_LIMIT, formatCoordinate, parseCoordinate, roomGeo } from "./create/roomLocation.js";
-import { createHeadlessScript } from "./create/headlessScript.js";
+import { SCRIPT_TEMPLATE, createHeadlessScript } from "./create/headlessScript.js";
+import { createScriptTrust } from "./create/scriptTrust.js";
 import { isAndroid, solveCaptcha } from "../../platform/index.js";
 import { t, useT } from "../../i18n/index.js";
 import "../../assets/css/flags.css";
@@ -24,6 +26,8 @@ const PLAYER_COUNTS = Array.from({ length: MAX_PLAYERS.max - MAX_PLAYERS.min + 1
 
 // Chat notice in the room view (Game listens for it): how a room script's errors reach the host.
 const notifyRoom = (text) => window.dispatchEvent(new CustomEvent("hbclient:notice", { detail: { text } }));
+
+const scriptTrust = createScriptTrust();
 
 // The fontello icon font has no globe: a small one for the map button, sized like a font icon.
 function GlobeIcon() {
@@ -69,6 +73,8 @@ export default function CreateRoom() {
   const { roomRef, loading, error, createRoom } = useRoomCreate();
   const [roomCreated, setRoomCreated] = useState(false);
   const [popup, setPopup] = useState(null);
+  // Asking whether to run a script the player has not run before: { onRun }.
+  const [confirmScript, setConfirmScript] = useState(null);
   // A started script whose room waits for the captcha: stopped if the captcha is given up.
   const pendingScriptRef = useRef(null);
 
@@ -233,8 +239,20 @@ export default function CreateRoom() {
     setRoomCreated(true);
   };
 
-  const handleCreate = () => {
-    if (loading || popup) return;
+  const handleCreate = async () => {
+    if (loading || popup || confirmScript) return;
+    // A script runs with full access to the computer: one not run before is confirmed first (see
+    // scriptTrust.js). The example script is the client's own.
+    if (scriptMode && !scriptTooLarge && script.trim() && script !== SCRIPT_TEMPLATE && !(await scriptTrust.isTrusted(script))) {
+      setConfirmScript({
+        onRun: async () => {
+          setConfirmScript(null);
+          await scriptTrust.trust(script);
+          handleCreate();
+        },
+      });
+      return;
+    }
     const prepared = prepare();
     if (!prepared) return;
     if (!scriptMode) {
@@ -314,6 +332,17 @@ export default function CreateRoom() {
   return (
     <div className="create-room-view">
       <Popup PopupComponent={popup?.component} popupComponentProps={{ ...popup?.props }} closePopup={closePopup} />
+      {confirmScript && (
+        <ConfirmDialog
+          title={t("Run this script?")}
+          message={t("Room scripts run inside the client with full access to your computer: your files, your programs and the auth keys of your profiles. They are not in a sandbox like haxball.com's. This script is new or changed since you last ran it: only run it if you wrote it or trust whoever gave it to you.")}
+          buttons={[
+            { label: t("Cancel"), onClick: () => setConfirmScript(null) },
+            { label: t("Run it"), onClick: confirmScript.onRun, className: "confirm-danger" },
+          ]}
+          onDismiss={() => setConfirmScript(null)}
+        />
+      )}
       <div className={`dialog create-room-dialog${scriptMode ? " with-script" : ""}`}>
         <h1>{t("Create room")}</h1>
         <div className="create-room-body">

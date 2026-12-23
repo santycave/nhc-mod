@@ -132,7 +132,7 @@ export function useDebugMode() {
 // The whole log of this run as text (Android and the browser save this as their report).
 export function logAsText() {
   const lines = [
-    `Node HaxBall Client log, ${formatTime(Date.now())}`,
+    `NHCmod log, ${formatTime(Date.now())}`,
     `Debug mode: ${debugSession.debugMode ? "on" : "off"}`,
     "",
     ...debugSession.describeSystem(),

@@ -17,8 +17,11 @@
 // For accurate input numbers use `/bench <s> <label> external` and send real key events from
 // outside (a person, or Chrome DevTools Protocol Input.dispatchKeyEvent).
 //
-// The time the GPU and compositor need to put a frame on screen is not measured. Treat
-// "on screen" as "frame submitted".
+// The time the GPU and compositor need to put a frame on screen is not measured here. Treat
+// "on screen" as "frame submitted". For that, record a Chromium trace during the run (DevTools
+// Performance panel, or the Tracing domain of the DevTools Protocol): the run leaves the marks
+// "nhc:input" (input sent to the room), "nhc:frame-start" and "nhc:frame" (a frame drawn), which
+// line up with Chromium's own events (input received, frame presented). See docs/input-lag.md.
 
 import { REPORT_VERSION, summarizeRun } from "./benchmarkStats.js";
 import { downloadFile } from "../../utils/downloadFile.js";
@@ -46,6 +49,12 @@ const REACTION_TIMEOUT_MS = 500;
 // otherwise "speed increased along the key's direction" is too subtle to detect reliably.
 const MAX_SPEED_ALONG_DIR = 0.3;
 const REACTION_THRESHOLD = 0.01;
+
+// A mark in Chromium traces (blink.user_timing), not kept in the page's performance timeline.
+function traceMark(name) {
+  performance.mark(name);
+  performance.clearMarks(name);
+}
 
 function nodeRequire(name) {
   try { return window.require?.(name) ?? null; } catch { return null; }
@@ -120,6 +129,7 @@ export function createBenchmark({ room, canvas, getKeys, getPlayerField, notice 
   // state = extrapolated room state the frame was drawn from (renderer's onRequestAnimationFrame arg).
   function onFrame(state) {
     if (!run) return;
+    traceMark("nhc:frame");
     const now = performance.now();
     const start = run.frameStart;
     run.frameStart = null;
@@ -360,11 +370,15 @@ export function createBenchmark({ room, canvas, getKeys, getPlayerField, notice 
     };
 
     hook("extrapolate", (original) => function (...args) {
-      if (run) run.frameStart = performance.now();
+      if (run) {
+        run.frameStart = performance.now();
+        traceMark("nhc:frame-start");
+      }
       return original.apply(this, args);
     });
     hook("setKeyState", (original) => function (...args) {
       if (run) {
+        traceMark("nhc:input");
         const now = performance.now();
         for (const input of run.awaitingSend) {
           input.sent = now;

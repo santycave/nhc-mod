@@ -664,24 +664,42 @@ th {
     border-bottom-style: solid
 }
 
+/* Room list search box, with the distance and country filters next to it: the dark inputs and
+   selects of the original game (.dialog input, .dialog select), as tall as its buttons */
 .dialog > div > .room-search {
-    margin-bottom: 18px;
+    margin-bottom: 12px;
     display: flex;
-    gap: 8px;
+    gap: 6px;
 }
 
-/* Distance filter next to the search box */
-.dialog > div > .room-search select {
+.dialog > div > .room-search > .distance-filter {
+    position: relative;
     flex: 0 0 auto;
-    height: 40px;
-    padding: 0 10px;
-    border: 1px solid var(--border-accent);
-    border-radius: 8px;
-    background: var(--bg-secondary);
-    color: var(--text-primary);
-    font-size: 14px;
-    outline: none;
+    display: flex;
+}
+
+.room-search .distance-filter select {
+    height: 25px;
+    padding: 0 24px 0 10px;
     cursor: pointer;
+}
+
+.room-search .distance-filter select.active {
+    border-color: var(--border-input-focus);
+}
+
+.room-search .distance-filter select option {
+    background-color: var(--bg-primary);
+}
+
+.room-search .distance-filter i {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    opacity: .7;
+    pointer-events: none;
 }
 
 /* Room list headers sort the list when clicked */
@@ -700,29 +718,14 @@ th {
     font-size: 10px;
 }
 
-.dialog > div > .room-search input {
-    width: 100%;
+.dialog > div > .room-search > input {
     flex: 1;
     min-width: 0;
-    height: 40px;
-    padding: 0 14px;
-    border: 1px solid var(--border-accent);
-    border-radius: 8px;
-    background: var(--background-secondary);
-    color: var(--text-primary);
-    font-size: 14px;
-    outline: none;
-    transition: border-color .15s ease, box-shadow .15s ease;
-    box-sizing: border-box;
+    height: 25px;
 }
 
-.dialog > div > .room-search input::placeholder {
-    color: var(--text-secondary);
-}
-
-.dialog > div > .room-search input:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.08);
+.dialog > div > .room-search > input::placeholder {
+    color: var(--text-muted);
 }
 
 .dialog>:not(:last-child),
@@ -2066,6 +2069,43 @@ th {
 
 .chatbox-view-contents>.autocompletebox>div.selected {
     background-color: var(--autocomplete-selected)
+}
+
+/* Chat commands (typing "/"): the usage, a host/admin tag and the description, cut to the chat's width */
+.chatbox-view-contents>.autocompletebox.commands {
+    max-width: calc(100% - 10px)
+}
+
+.chatbox-view-contents>.autocompletebox>div.command {
+    padding-right: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis
+}
+
+/* Only how to use the command being written: nothing to pick */
+.chatbox-view-contents>.autocompletebox>div.hint {
+    background-color: transparent;
+    cursor: default
+}
+
+.chatbox-view-contents>.autocompletebox>div.unavailable {
+    opacity: .5
+}
+
+.autocompletebox .command-tag {
+    margin-left: 6px;
+    padding: 0 4px;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+    font-size: 10px;
+    line-height: 14px;
+    text-transform: uppercase;
+    vertical-align: 1px
+}
+
+.autocompletebox .command-description {
+    margin-left: 8px;
+    opacity: .65
 }
 
 .chatbox-view-contents>.input {

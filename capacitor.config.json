@@ -1,6 +1,6 @@
 {
   "appId": "com.nodehaxball.client",
-  "appName": "Node Haxball Client",
+  "appName": "NHCmod",
   "webDir": "dist",
   "plugins": {
     "SystemBars": {

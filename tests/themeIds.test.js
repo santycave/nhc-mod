@@ -67,7 +67,12 @@ test('only CSS custom properties with safe values are kept', () => {
     'background': 'red',
     '--inject': 'red; } body { display: none',
     '--obj': { a: 1 },
-  }), { '--ok': '#fff', '--num': '3' });
+    '--remote': '#000 url(https://tracker.example/p.png)',
+    '--spaced': 'URL ( //x.example/a )',
+    '--set': 'image-set("https://x.example/a.png" 1x)',
+    '--escaped': '\\75rl(https://x.example)',
+    '--gradient': 'linear-gradient(90deg, #111, #222)',
+  }), { '--ok': '#fff', '--num': '3', '--gradient': 'linear-gradient(90deg, #111, #222)' });
   assert.equal(sanitizeThemeVariables([]), null);
 });
 

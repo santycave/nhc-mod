@@ -1,5 +1,5 @@
 // Builds the signed release APK (see android/app/build.gradle for where the signing key is looked up)
-// and copies it to ../node-haxball-client-out/node-haxball-client-android.apk, the name the
+// and copies it to ../nhcmod-out/nhcmod-android.apk, the name the
 // release manifest points Android's in-app updater to. Run it with `npm run android:release`.
 import { execSync } from "node:child_process";
 import fs from "node:fs";
@@ -20,8 +20,8 @@ if (!fs.existsSync(apk)) {
   console.error("No signed APK was built (app-release.apk). Is the signing key set up? See android/app/build.gradle.");
   process.exit(1);
 }
-const outDir = path.join(root, "../node-haxball-client-out");
+const outDir = path.join(root, "../nhcmod-out");
 fs.mkdirSync(outDir, { recursive: true });
-const target = path.join(outDir, "node-haxball-client-android.apk");
+const target = path.join(outDir, "nhcmod-android.apk");
 fs.copyFileSync(apk, target);
 console.log(`Signed APK: ${target}`);
