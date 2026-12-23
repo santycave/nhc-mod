@@ -3,7 +3,7 @@
   "domain": "abflfpjgieknlicohhokcapmiabamimo",
   "main": "main.js",
   "private": true,
-  "version": "2.2.1",
+  "version": "2.3.0",
   "manifestUrl": "https://github.com/santycave/nhc-mod/releases/download/latest/manifest.json",
   "packages": {
     "win": {
