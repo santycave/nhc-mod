@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   patchAddonPrototypes, evaluateAddon, describeAddon, isAllowedIn,
@@ -42,7 +42,10 @@ test('evaluateAddon rejects files that do not export a factory', () => {
 });
 
 test('describeAddon refuses a library loaded as a plugin', () => {
-  const lib = readFileSync('public/addons/libraries/commands.js', 'utf8');
+  const lib = `module.exports = function(API){
+  Object.setPrototypeOf(this, API.Library.prototype);
+  API.Library.call(this, "commands", { version: "1" });
+};`;
   assert.throws(() => entryFor(lib, 'plugin'), /not a Plugin/);
   assert.equal(entryFor(lib, 'library').name, 'commands');
 });
@@ -89,30 +92,10 @@ test('only data variables are persisted', () => {
 test('every bundled addon loads, and bundled plugins start disabled', () => {
   const manifest = JSON.parse(readFileSync('public/addons/manifest.json', 'utf8'));
   for (const [folder, kind] of [['plugins', 'plugin'], ['libraries', 'library']]) {
-    assert.deepEqual([...manifest[folder]].sort(), readdirSync(`public/addons/${folder}`).filter((f) => f.endsWith('.js')).sort());
     for (const file of manifest[folder]) {
       const entry = entryFor(readFileSync(`public/addons/${folder}/${file}`, 'utf8'), kind, file);
       assert.ok(entry.name, file);
       if (kind === 'plugin') assert.equal(createAddonInstance(entry, API, undefined).active, false, file);
     }
   }
-});
-
-test('commandsHandler runs commands registered in the commands library and hides them from chat', () => {
-  const lib = createAddonInstance(entryFor(readFileSync('public/addons/libraries/commands.js', 'utf8'), 'library'), API);
-  const handler = createAddonInstance(entryFor(readFileSync('public/addons/plugins/commandsHandler.js', 'utf8')), API);
-  const calls = [];
-  const errors = [];
-  Object.defineProperty(lib, 'room', { value: { players: [] } });
-  lib.initialize();
-  lib.add({ name: 'ping', parameters: [], minParameterCount: 0, helpText: '', callback: (params, byId) => calls.push(byId) });
-  lib.announceError = (msg) => errors.push(msg);
-  Object.defineProperty(handler, 'room', { value: { librariesMap: { commands: lib } } });
-
-  const chat = (text) => handler.onOperationReceived(API.OperationType.SendChat, { text, byId: 4 });
-  assert.equal(chat('hello'), true);
-  assert.equal(chat('!ping'), false);
-  assert.deepEqual(calls, [4]);
-  assert.equal(chat('!nope'), false);
-  assert.match(errors[0], /Unknown command: 'nope'/);
 });

@@ -29,12 +29,14 @@ const OLD_APP_WAIT_MS = 15000;
 
 // The old app's user data folder, where this app's is (the segment named after the app swapped).
 export function legacyPaths(dataPath, appName, sep = path.sep) {
-  const parts = path.dirname(dataPath).split(/[\\/]/);
+  // Parse with the rules of the separator, not of the OS running this (the tests use both).
+  const paths = sep === "\\" ? path.win32 : path.posix;
+  const parts = paths.dirname(dataPath).split(/[\\/]/);
   const index = parts.lastIndexOf(appName);
   if (index < 0 || appName === LEGACY_NAME) return null;
   parts[index] = LEGACY_NAME;
   const userData = parts.join(sep);
-  return { userData, dataPath: userData + sep + path.basename(dataPath) };
+  return { userData, dataPath: userData + sep + paths.basename(dataPath) };
 }
 
 // ---- Values of the web storage, as JSON (IndexedDB holds Blobs and binary data) ----
