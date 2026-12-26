@@ -335,6 +335,7 @@ export default {
   "Time limit set to {value}": "Límite de tiempo: {value}",
   "Tip: Join rooms near you to reduce lag.": "Consejo: entra a salas cercanas para tener menos lag.",
   "To update, allow this app to install apps in Android's settings, then come back.": "Para actualizar, permití que esta app instale apps en la configuración de Android y después volvé.",
+  "Toggle chat": "Mostrar/ocultar el chat",
   "Toggle room view": "Mostrar/ocultar la sala",
   "Token:": "Token:",
   "Touch movement": "Movimiento táctil",

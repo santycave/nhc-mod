@@ -73,6 +73,8 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
   const soundRef = useRef(null);
   const [uiVisible, setUiVisible] = useState(true);
   const uiVisibleRef = useRef(true);
+  // Hidden with the "toggle chat" key; each room starts with the chat shown.
+  const [chatHidden, setChatHidden] = useState(false);
   const [rendererObj, setRendererObj] = useState(null);
   const timerRef = useRef(null);
   const keysHandlerRef = useRef(null);
@@ -157,6 +159,11 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
       handleActivity();
     },
     blurChat: () => chatInput.current.blur(),
+    toggleChat: () => {
+      setChatHidden((hidden) => !hidden);
+      // With the chat set to auto-hide, a chat brought back shows right away.
+      handleActivity();
+    },
   }), [handleActivity, session]);
 
   // The kits manager: the "Kits" button of the room view and the /kits command.
@@ -781,7 +788,7 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
         ) : null}
       </div>
 
-      <div tabIndex={-1} className={`bottom-section ${uiClass}`} style={{zIndex:2, width:'50vw'}}>
+      <div tabIndex={-1} className={`bottom-section ${uiClass}${chatHidden ? " chat-hidden" : ""}`} style={{zIndex:2, width:'50vw'}}>
 
         <ChatBox
           session={session}

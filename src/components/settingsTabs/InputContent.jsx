@@ -21,7 +21,9 @@ const TOUCH_MOVEMENT_OPTIONS = [
 ];
 
 
-const actionLabel = (action) => action.charAt(0).toUpperCase() + action.slice(1);
+// Actions whose name is not just the capitalized setting key.
+const ACTION_LABELS = { toggleChat: "Toggle chat" };
+const actionLabel = (action) => ACTION_LABELS[action] ?? action.charAt(0).toUpperCase() + action.slice(1);
 
 // Zoom levels 1 (farthest) to 7 (closest), as the number keys select them.
 const ZOOM_LEVEL_OPTIONS = [1, 2, 3, 4, 5, 6, 7].map((level) => ({ label: String(level), value: String(level) }));

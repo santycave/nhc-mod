@@ -98,6 +98,8 @@ export default {
       left: ["KeyA", "ArrowLeft"],
       right: ["KeyD", "ArrowRight"],
       kick: ["Space", "KeyX", "CtrlLeft"],
+      // Shows or hides the chat, as HaxBall's "Toggle Chat": no key until the player binds one.
+      toggleChat: [],
     },
     // On-screen controls (Android). movement: "joystick" (appears where the thumb lands),
     // "fixedJoystick" (stays in the bottom-left corner) or "dpad" (a fixed cross).

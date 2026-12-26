@@ -33,9 +33,16 @@ class GameKeysHandler {
             this.queueKeyState(this.keyState);
         };
 
+        // These keep opening and leaving the chat and the room view, even if bound to "toggle chat".
+        const reservedKeys = new Set(["Tab", "Enter", "NumpadEnter", "Escape"]);
+
         this.pressKey = (key) => {
             const value = keyValue(key);
-            if (!value) return false;
+            if (!value) {
+                if (this.keys.get(key) !== "ToggleChat" || reservedKeys.has(key)) return false;
+                if (document.activeElement != chatInput) this.onToggleChat?.();
+                return true;
+            }
             if (document.activeElement == chatInput) return;
             this.queueKeyState(this.keyState | value);
             return true;
@@ -57,6 +64,8 @@ class GameKeysHandler {
         this.keys.clear();
         Object.entries(playerKeys).forEach(([action, keyList]) => {
             keyList.forEach((key) => {
+                // A key that also moves or kicks keeps doing that.
+                if (action === "toggleChat" && this.keys.has(key)) return;
                 this.keys.set(key, action.charAt(0).toUpperCase() + action.slice(1));
             });
         });
@@ -122,6 +131,7 @@ export default function setGameInputs(room, roomView, chatApi, keys, canvas, cha
     };
 
     let gameKeysHandler = new GameKeysHandler(keys, room, chatInput);
+    gameKeysHandler.onToggleChat = () => chatApi.toggleChat();
 
     const isImeBusy = () => {
         if (!chatInput) return false;

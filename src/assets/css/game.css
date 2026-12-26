@@ -1936,6 +1936,17 @@ th {
     transition: none
 }
 
+/* "Toggle chat" key: the chat is out of sight, except while typing in it (Enter or Tab).
+   Transparent rather than display/visibility, so its input can still take the focus. */
+.bottom-section.chat-hidden .chatbox-view:not(:focus-within) {
+    opacity: 0
+}
+
+.bottom-section.chat-hidden .chatbox-view:not(:focus-within),
+.bottom-section.chat-hidden .chatbox-view:not(:focus-within) * {
+    pointer-events: none
+}
+
 .chatbox-view-contents {
     position: absolute;
     left: 0;

@@ -335,6 +335,7 @@ export default {
   "Time limit set to {value}": "Süre sınırı: {value}",
   "Tip: Join rooms near you to reduce lag.": "İpucu: Daha az lag için sana yakın odalara katıl.",
   "To update, allow this app to install apps in Android's settings, then come back.": "Güncellemek için Android ayarlarında bu uygulamanın uygulama yüklemesine izin verin, sonra geri dönün.",
+  "Toggle chat": "Sohbeti aç/kapat",
   "Toggle room view": "Oda görünümünü aç/kapat",
   "Token:": "Token:",
   "Touch movement": "Dokunmatik hareket",
