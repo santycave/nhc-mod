@@ -1,3 +1,4 @@
+import { isTextField } from "../../utils/textField.js";
 import { nearestZoomLevel, nextViewLevel, pinchZoom, ZOOM_LEVELS } from "./zoom.js";
 class GameKeysHandler {
     constructor(playerKeys, room, chatInput) {
@@ -143,6 +144,9 @@ export default function setGameInputs(room, roomView, chatApi, keys, canvas, cha
     const handleKeyDown = (e) => {
         if (e.repeat) return;
         room._lastInputTime = performance.now();
+        // No key binding acts while writing in a text field. The chat input has its own rules
+        // below (Tab, Enter and Escape leave it). e.target too: a field may blur itself on Enter.
+        if ([e.target, document.activeElement].some((el) => el !== chatInput && isTextField(el))) return;
         if (gameKeysHandler.pressKey(e.code)) return;
         switch (e.code) {
             case 'KeyP':
@@ -181,7 +185,8 @@ export default function setGameInputs(room, roomView, chatApi, keys, canvas, cha
 
     const handleMouseDown = (e) => {
         room._lastInputTime = performance.now();
-        if (document.activeElement === chatInput) return;
+        // Nor do mouse bindings, on a text field or while writing in one.
+        if (isTextField(e.target) || isTextField(document.activeElement)) return;
         gameKeysHandler.pressKey(`Mouse${e.button}`);
     };
 
