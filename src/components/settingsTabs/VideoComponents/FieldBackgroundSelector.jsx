@@ -4,12 +4,12 @@ import {
   FIELD_VARIANTS,
   MAX_SCALE,
   MIN_SCALE,
-  SCALE_STEP,
   SLOT_IMAGE_KEYS,
   changedSlots,
   defaultSlotSettings,
   isDefaultSlot,
   normalizeFieldSettings,
+  normalizeScale,
 } from "../../../features/game/fieldAssets.js";
 import { loadFieldAssets, loadPreviewImage } from "../../../features/game/fieldAssetsLoader.js";
 import { FIELD_IMAGE_TYPES, saveFieldImage } from "../../../features/game/fieldImageStore.js";
@@ -106,6 +106,31 @@ function FieldPreview({ kind, field }) {
   return <canvas ref={ref} className="field-bg-preview" style={{ height: PREVIEW_HEIGHT }} />;
 }
 
+// The scale typed as text, applied with Enter or on leaving the field (so "0.", "1," can be typed).
+function ScaleInput({ value, onCommit }) {
+  const [text, setText] = useState(String(value));
+  const commit = () => {
+    const typed = text.trim().replace(",", ".");
+    const n = Number(typed);
+    if (typed === "" || !Number.isFinite(n)) return setText(String(value));
+    const scale = normalizeScale(n);
+    setText(String(scale));
+    if (scale !== value) onCommit(scale);
+  };
+  return (
+    <input
+      className="field-bg-scale-input"
+      type="text"
+      inputMode="decimal"
+      title={`${MIN_SCALE} - ${MAX_SCALE}`}
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") commit(); }}
+    />
+  );
+}
+
 function SlotEditor({ slot, settings, busy, onChange, onUpload, onReset }) {
   const inputId = `field-bg-file-${slot}`;
   return (
@@ -128,16 +153,7 @@ function SlotEditor({ slot, settings, busy, onChange, onUpload, onReset }) {
       </div>
       <div className="option-row field-bg-scale">
         <div>{t("Scale")}</div>
-        <div className="field-bg-scale-value">{settings.scale}</div>
-        <input
-          className="slider"
-          type="range"
-          min={MIN_SCALE}
-          max={MAX_SCALE}
-          step={SCALE_STEP}
-          value={settings.scale}
-          onChange={(e) => onChange({ scale: Number(e.target.value) })}
-        />
+        <ScaleInput key={settings.scale} value={settings.scale} onCommit={(scale) => onChange({ scale })} />
       </div>
     </div>
   );

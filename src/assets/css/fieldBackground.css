@@ -99,11 +99,6 @@
     margin-right: 10px
 }
 
-.field-bg-scale-value {
-    flex: 0 0 40px
-}
-
-.field-bg-scale .slider {
-    flex: 1;
-    min-width: 0
+.field-bg-scale-input {
+    width: 64px
 }

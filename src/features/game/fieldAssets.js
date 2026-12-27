@@ -22,9 +22,9 @@ export const SLOT_BASE = { grass: "grass", grassOutside: "grass", hockey: "hocke
 export const STADIUM_GRASS_COLOR = "#718c5a";
 
 export const DEFAULT_SCALE = 2;
-export const MIN_SCALE = 0.5;
-export const MAX_SCALE = 4;
-export const SCALE_STEP = 0.25;
+// Not 0: a picture drawn at scale 0 cannot repeat. Typing 0 gives this minimum.
+export const MIN_SCALE = 0.01;
+export const MAX_SCALE = 5;
 
 export const CUSTOM_PREFIX = "custom:";
 
