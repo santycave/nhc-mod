@@ -6,6 +6,8 @@ import { createGameRenderer } from "../game/createGameRenderer.js";
 import ChatBox from "../game/components/ChatBox.jsx";
 import GameCanvas from "../game/components/GameCanvas.jsx";
 import GameStateGUI from "../game/components/GameStateGUI.jsx";
+import { hudChatPlacement } from "../game/hudLayout.js";
+import { useHudLayout } from "../game/hudPreview.js";
 import RoomHeader from "../game/components/RoomHeader.jsx";
 import { downloadFile } from "../../utils/downloadFile.js";
 import { getPendingReplay, clearPendingReplay } from "./replayStore.js";
@@ -55,6 +57,7 @@ function ReplayView({ replay }) {
   const API = window.API;
   const navigate = useNavigate();
   const { player, setPlayerField } = usePlayerData();
+  const hudLayout = useHudLayout(player);
   const playerRef = useRef(player);
   useEffect(() => { playerRef.current = player; });
 
@@ -466,6 +469,9 @@ function ReplayView({ replay }) {
 
   if (error) return <ReplayError message={error} onClose={leave} />;
 
+  const chatHud = hudChatPlacement(hudLayout, showRoomView, player.chat.height);
+  const chatClass = `${chatHud.hidden ? " chat-hidden" : ""}${chatHud.free ? " hud-free-chat" : ""}`;
+
   return (
     <div tabIndex={-1} className="game-view replayer" style={{ "--chat-opacity": `${player.chat.opacity}` }}>
       <div className="gameplay-section">
@@ -500,7 +506,7 @@ function ReplayView({ replay }) {
         ) : null}
       </div>
 
-      <div tabIndex={-1} className="bottom-section" style={{ zIndex: 2, width: "50vw" }}>
+      <div tabIndex={-1} className={`bottom-section${chatClass}`} style={{ zIndex: 2, width: chatHud.free ? undefined : "50vw" }}>
         <ChatBox
           session={session}
           onChatSubmit={noop}
@@ -509,6 +515,7 @@ function ReplayView({ replay }) {
           chat={player.chat}
           setPlayerField={setPlayerField}
           roomRef={roomRef}
+          hud={chatHud}
         />
         <div className="bottom-spacer" />
       </div>

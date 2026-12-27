@@ -29,10 +29,10 @@ import { drawOverlays, emit as emitClientEvent, frameRendered, getChatCommands, 
 import { wantsTouchControls } from "../../platform/index.js";
 import { getRoomSession } from './roomSession.js';
 import { getStadiumStore } from "../stadiums/stadiumLibrary.js";
-import { resolveHudLayout } from "./hudLayout.js";
+import { hudChatPlacement, resolveHudLayout } from "./hudLayout.js";
 import { effectiveFpsLimit } from "../../utils/refreshRate.js";
 import { useMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
-import { getHudPreview, subscribeHudPreview } from "./hudPreview.js";
+import { getHudPreview, subscribeHudPreview, useHudLayout } from "./hudPreview.js";
 import { t, useT } from "../../i18n/index.js";
 import { useClips } from "../clips/useClips.js";
 import { keyLabel } from "../plugins/keyNames.js";
@@ -690,8 +690,8 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
     if (rendererObj) rendererObj.targetFPS = effectiveFpsLimit({ fpsLimit, targetFPS }, monitorHz);
   }, [rendererObj, fpsLimit, targetFPS, monitorHz]);
 
-  // The renderer's stats box (ping, FPS, input lag, packet loss): placed and shown as the player's
-  // HUD layout says, or as the HUD editor's while it is open (live preview). GameStateGUI does the
+  // The renderer's stats box (ping, FPS, input lag, packet loss) and the room it leaves for the
+  // chat: placed and shown as the player's HUD layout says, or as the HUD editor's while it is open (live preview). GameStateGUI does the
   // same with the top bar.
   const { showFPS, showInputLag, showNetGraph, showPacketLoss } = player.renderer;
   useEffect(() => {
@@ -734,6 +734,8 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
     };
   }, [handleActivity]);
   
+  const chatHud = hudChatPlacement(useHudLayout(player), showRoomView, player.chat.height);
+  const chatClass = `${chatHidden || chatHud.hidden ? " chat-hidden" : ""}${chatHud.free ? " hud-free-chat" : ""}`;
   const uiClass = gameStarted && !player.chat.neverHide && !uiVisible && !showRoomView ? "auto-hide-ui hidden" : "";
   const viewClass = gameStarted && !player.cursor.neverHide && !uiVisible && !showRoomView ? "game-view hide-cursor" : "game-view";
 
@@ -788,7 +790,7 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
         ) : null}
       </div>
 
-      <div tabIndex={-1} className={`bottom-section ${uiClass}${chatHidden ? " chat-hidden" : ""}`} style={{zIndex:2, width:'50vw'}}>
+      <div tabIndex={-1} className={`bottom-section ${uiClass}${chatClass}`} style={{zIndex:2, width: chatHud.free ? undefined : '50vw'}}>
 
         <ChatBox
           session={session}
@@ -799,6 +801,7 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
           setPlayerField={setPlayerField}
           roomRef={roomRef}
           getCommands={allChatCommands}
+          hud={chatHud}
         />
 
         <div className="bottom-spacer" />

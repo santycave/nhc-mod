@@ -79,8 +79,8 @@ export default {
       playerAvatarTexturePath: null
     },
     // In-game HUD layout, arranged in Settings > Game view > Edit HUD (see
-    // src/features/game/hudLayout.js): elements: { scoreboard, timer, stats: { visible, inBar,
-    // anchor, x, y, scale, opacity } }. Empty: the classic layout. The lines of the stats box are
+    // src/features/game/hudLayout.js): elements: { [scoreboard and its parts, stats and its parts,
+    // chat]: { visible, anchor, x, y, scale, opacity, grouped, docked } }. Empty: the classic layout. The lines of the stats box are
     // shown or hidden by renderer.show*.
     hud: {
       elements: {},

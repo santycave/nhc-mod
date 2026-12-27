@@ -32,19 +32,29 @@ export function drawStatsGraph(canvas, samples) {
 }
 
 // Makes the box at the end of parent (the game area) and returns what the renderer drives it with.
+// Grouped, its lines share one box; ungrouped (the HUD layout's choice), each has its own, placed
+// apart and with no background.
 // A line only shows once it has a value: the ping, packet loss and graph after the first ping (so
 // never in rooms you host, or in replays), the input lag after the first input drawn.
 export function createStatsView(parent) {
-  const container = document.createElement("div");
-  container.className = "stats-view-container";
-  container.hidden = true;
-  const box = document.createElement("div");
-  box.className = "stats-view";
+  const makeBox = (part) => {
+    const container = document.createElement("div");
+    container.className = part ? "stats-view-container stats-part" : "stats-view-container";
+    container.hidden = true;
+    const box = document.createElement("div");
+    box.className = "stats-view";
+    container.appendChild(box);
+    parent.appendChild(container);
+    return { container, box };
+  };
+  const group = makeBox(false);
+  // The part ids of the HUD layout are the names of the lines; the graph goes with the ping.
+  const parts = {};
+  for (const name of LINES) parts[name] = makeBox(true);
   const lines = {};
   for (const name of LINES) {
     lines[name] = document.createElement("p");
     lines[name].hidden = true;
-    box.appendChild(lines[name]);
   }
   const graph = document.createElement("div");
   graph.className = "graph";
@@ -53,9 +63,25 @@ export function createStatsView(parent) {
   canvas.width = GRAPH.columns;
   canvas.height = GRAPH.height;
   graph.appendChild(canvas);
-  box.appendChild(graph);
-  container.appendChild(box);
-  parent.appendChild(container);
+
+  let grouped = null;
+  const arrange = (value) => {
+    if (value === grouped) return;
+    grouped = value;
+    const home = (name) => (grouped ? group.box : parts[name].box);
+    for (const name of LINES) home(name).appendChild(lines[name]);
+    home("ping").appendChild(graph);
+  };
+  arrange(true);
+
+  const place = (container, item) => {
+    const style = hudFreeStyle(item);
+    container.style.left = style.left;
+    container.style.top = style.top;
+    container.style.transform = style.transform;
+    container.style.transformOrigin = style.transformOrigin;
+    container.style.opacity = item.opacity !== 1 ? String(item.opacity) : "";
+  };
 
   const samples = createSampleWindow(NET_SAMPLES);
   const texts = {};
@@ -82,7 +108,8 @@ export function createStatsView(parent) {
     };
     for (const name of LINES) show(lines[name], visible[name]);
     show(graph, ping);
-    show(container, !hidden && LINES.some((name) => visible[name]));
+    show(group.container, grouped && !hidden && LINES.some((name) => visible[name]));
+    for (const name of LINES) show(parts[name].container, !grouped && !hidden && visible[name]);
   };
   const measure = (name) => {
     if (measured[name]) return;
@@ -101,14 +128,12 @@ export function createStatsView(parent) {
       hidden = !!value;
       refresh();
     },
-    // item: the stats element of the HUD layout (hudLayout.js).
-    setPlacement(item) {
-      const style = hudFreeStyle(item);
-      container.style.left = style.left;
-      container.style.top = style.top;
-      container.style.transform = style.transform;
-      container.style.transformOrigin = style.transformOrigin;
-      container.style.opacity = item.opacity !== 1 ? String(item.opacity) : "";
+    // layout: a resolved HUD layout (hudLayout.js).
+    setPlacement(layout) {
+      arrange(layout.stats.grouped);
+      place(group.container, layout.stats);
+      for (const name of LINES) place(parts[name].container, layout[name]);
+      refresh();
     },
     setFps(fps) {
       setText("fps", statsTexts.fps(fps));
@@ -129,7 +154,8 @@ export function createStatsView(parent) {
       measure("ping");
     },
     destroy() {
-      container.remove();
+      group.container.remove();
+      for (const name of LINES) parts[name].container.remove();
     },
   };
 }

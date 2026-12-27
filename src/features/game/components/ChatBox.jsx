@@ -20,7 +20,11 @@ export default React.memo(function ChatBox({
   roomRef,
   chat,
   getCommands, // optional: () => the chat commands (chatCommands.js listCommands), suggested while "/" is typed
+  hud, // optional: how the HUD layout places it (hudLayout.js hudChatPlacement)
 }) {
+  // The HUD layout's size of the chat: screen px = this x the chat's own.
+  const scaleRef = useRef(1);
+  scaleRef.current = hud?.scale ?? 1;
   const [chatHeight, setChatHeight] = useState(height);
   const [isResizing, setIsResizing] = useState(false);
   const resizePointerRef = useRef(null);
@@ -131,9 +135,9 @@ export default React.memo(function ChatBox({
     if (!isResizing) return undefined;
 
     // Never taller than the screen (phones in landscape are ~400px high).
-    const maxHeight = Math.max(MIN_CHAT_HEIGHT, Math.min(MAX_CHAT_HEIGHT, window.innerHeight - 60));
+    const maxHeight = Math.max(MIN_CHAT_HEIGHT, Math.min(MAX_CHAT_HEIGHT, (window.innerHeight - 60) / scaleRef.current));
     const heightAt = (event) => Math.min(
-      Math.max(startHeightRef.current + startYRef.current - event.clientY, MIN_CHAT_HEIGHT),
+      Math.max(startHeightRef.current + (startYRef.current - event.clientY) / scaleRef.current, MIN_CHAT_HEIGHT),
       maxHeight
     );
     let lastHeight = startHeightRef.current;
@@ -333,7 +337,7 @@ export default React.memo(function ChatBox({
     event.stopPropagation();
 
     // Start from the height on screen, which a max-height may have made smaller than the saved one.
-    const currentHeight = chatContainerRef.current?.getBoundingClientRect().height
+    const currentHeight = chatContainerRef.current?.offsetHeight
       || (typeof chatHeight === "number" ? chatHeight : parseInt(chatHeight, 10) || MIN_CHAT_HEIGHT);
 
     // Keep receiving the pointer while the finger/mouse moves outside the handle.
@@ -353,8 +357,8 @@ export default React.memo(function ChatBox({
   suggestItemRefs.current = [];
 
   return (
-    <div ref={chatContainerRef} className={`chatbox-view${isResizing ? " dragging" : ""}`} style={{ height: `${chatHeight}px` }}>
-      <div tabIndex={-1} className="chatbox-view-contents">
+    <div ref={chatContainerRef} className={`chatbox-view${isResizing ? " dragging" : ""}`} style={{ height: `${chatHeight}px`, ...hud?.style }}>
+      <div tabIndex={-1} className="chatbox-view-contents" style={hud && hud.opacity !== 1 ? { opacity: hud.opacity } : undefined}>
         <div className={`autocompletebox${showingCommands ? " commands" : ""}`} data-hook="autocompletebox" hidden={suggestions.length === 0}>
           {showingCommands ? suggestions.map((c, idx) => {
             const usable = canUseCommand(c, permissions);

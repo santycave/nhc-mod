@@ -13,13 +13,19 @@ import { GRAPH } from "../statsBox.js";
 import { drawStatsGraph, statsTexts } from "../statsView.js";
 import {
   ANCHORS,
-  BAR_ELEMENTS,
+  CHAT_ANCHORS,
   HUD_ELEMENTS,
+  HUD_GROUPS,
+  STATS_PART_TOGGLES,
   STATS_TOGGLES,
   anchorFractions,
   defaultHudElement,
+  groupHud,
+  hudChatPlacement,
   hudFreeStyle,
-  isBarElement,
+  hudGroupOf,
+  hudLayoutIds,
+  isHudGroup,
   placeHudBox,
   resetHudElement,
   resetHudLayout,
@@ -27,6 +33,9 @@ import {
   sameHudElement,
   setStatsToggles,
   snapHudBox,
+  stackHudBoxes,
+  syncHudLayout,
+  ungroupHud,
 } from "../hudLayout.js";
 import "../../../assets/css/hud.css";
 
@@ -41,8 +50,15 @@ const classes = (...names) => names.filter(Boolean).join(" ");
 function elementLabel(id) {
   switch (id) {
     case "scoreboard": return t("Scoreboard");
+    case "score": return t("Goals and teams");
+    case "overtime": return t("Overtime text");
     case "timer": return t("Timer");
     case "stats": return t("Stats box");
+    case "ping": return t("Ping and network graph");
+    case "fps": return t("FPS");
+    case "inputLag": return t("Input lag");
+    case "packetLoss": return t("Packet loss");
+    case "chat": return t("Chat");
     default: return id;
   }
 }
@@ -81,13 +97,37 @@ function statsToggleHelp(toggle) {
   }
 }
 
+function barPartTitle(id) {
+  switch (id) {
+    case "score": return t("Show goals and teams");
+    case "overtime": return t("Show overtime text");
+    case "timer": return t("Show timer");
+    default: return id;
+  }
+}
+
+// The switches of the parts of the scoreboard, for Settings > Game view and the HUD editor.
+// layout: a resolved layout; onChange(part, value).
+export function BarPartToggles({ layout, onChange }) {
+  useT();
+  return HUD_GROUPS.scoreboard.map((id) => (
+    <Toggle
+      key={id}
+      title={barPartTitle(id)}
+      value={layout[id].visible}
+      defaultValue={defaultHudElement(id).visible}
+      onChange={(value) => onChange(id, value)}
+    />
+  ));
+}
+
 // The switches of the lines of the stats box, for Settings > Game view and the HUD editor.
 // values: anything with showNetGraph, showFPS, showInputLag and showPacketLoss (player.renderer, or
-// the stats element of a layout); onChange(toggle, value).
-export function StatsToggles({ values, onChange }) {
+// the stats element of a layout); onChange(toggle, value); only: the switches to show.
+export function StatsToggles({ values, onChange, only = STATS_TOGGLES }) {
   useT();
   const defaults = defaultHudElement("stats");
-  return STATS_TOGGLES.map((toggle) => (
+  return only.map((toggle) => (
     <Toggle
       key={toggle}
       title={statsToggleTitle(toggle)}
@@ -99,33 +139,93 @@ export function StatsToggles({ values, onChange }) {
   ));
 }
 
-// The stats box with sample values, as the renderer shows it (statsView.js). Hidden (no line on),
-// it shows every line, faded, so it can still be placed.
-function StatsSample({ item, elementProps }) {
-  const shows = (toggle) => !item.visible || item[toggle];
+// The stats box with sample values, as the renderer shows it (statsView.js): one box, or one per
+// part when ungrouped. Hidden (no line on, or the part's), it shows faded, so it can still be placed.
+function StatsSample({ layout, elementProps }) {
+  const group = layout.stats;
+  const line = (id) => {
+    const text = {
+      ping: () => statsTexts.ping(35, 48),
+      fps: () => statsTexts.fps(60),
+      inputLag: () => statsTexts.inputLag(4.2),
+      packetLoss: () => statsTexts.packetLoss(3),
+    }[id]();
+    return <p key={id} data-hud-part={id}>{text}</p>;
+  };
+  const graph = (
+    <div className="graph" data-hud-part="ping">
+      <canvas ref={drawSampleGraph} width={GRAPH.columns} height={GRAPH.height} />
+    </div>
+  );
+  const box = (id, item, ids) => {
+    const props = elementProps(id);
+    return (
+      <div
+        key={id}
+        {...props}
+        className={classes("stats-view-container", id !== "stats" && "stats-part", props.className)}
+        style={hudFreeStyle(item)}
+      >
+        <div className="stats-view">
+          {ids.map(line)}
+          {ids.includes("ping") && graph}
+        </div>
+      </div>
+    );
+  };
+  if (!group.grouped) return HUD_GROUPS.stats.map((id) => box(id, layout[id], [id]));
+  return box("stats", group, HUD_GROUPS.stats.filter((id) => !group.visible || layout[id].visible));
+}
+
+// The chat with sample messages, where the HUD layout puts it.
+function ChatSample({ layout, chat, elementProps }) {
+  const height = chat?.height ?? 200;
+  const place = hudChatPlacement(layout, false, height);
+  const props = elementProps("chat");
   return (
-    <div {...elementProps} className={classes("stats-view-container", elementProps.className)} style={hudFreeStyle(item)}>
-      <div className="stats-view">
-        {shows("showNetGraph") && <p>{statsTexts.ping(35, 48)}</p>}
-        {shows("showFPS") && <p>{statsTexts.fps(60)}</p>}
-        {shows("showInputLag") && <p>{statsTexts.inputLag(4.2)}</p>}
-        {shows("showPacketLoss") && <p>{statsTexts.packetLoss(3)}</p>}
-        {shows("showNetGraph") && (
-          <div className="graph">
-            <canvas ref={drawSampleGraph} width={GRAPH.columns} height={GRAPH.height} />
+    <div
+      {...props}
+      className={classes("chatbox-view", "hud-chat-sample", !place.free && "docked", props.className)}
+      style={{
+        height: `${height}px`,
+        "--chat-opacity": chat?.opacity,
+        ...place.style,
+        // Docked it is centered at the bottom, as the game's chat is.
+        ...(!place.free && { transform: `translateX(-50%) scale(${place.scale})` }),
+      }}
+    >
+      <div className="chatbox-view-contents" style={{ opacity: place.opacity }}>
+        <div className="log">
+          <div className="log-contents">
+            <p>{t("This is how your chat looks.")}</p>
+            <p>{t("Drag it to place it.")}</p>
           </div>
-        )}
+        </div>
+        <div className="input">
+          <input type="text" readOnly tabIndex={-1} />
+        </div>
       </div>
     </div>
   );
 }
 
+// The box around some elements, from the area's corner (px); null if none of them is drawn.
+function boxAround(elements, areaEl) {
+  const rects = [...elements].map((el) => el.getBoundingClientRect()).filter((rect) => rect.width > 0 || rect.height > 0);
+  if (!areaEl || rects.length === 0) return null;
+  const areaRect = areaEl.getBoundingClientRect();
+  const left = Math.min(...rects.map((r) => r.left)), top = Math.min(...rects.map((r) => r.top));
+  const right = Math.max(...rects.map((r) => r.right)), bottom = Math.max(...rects.map((r) => r.bottom));
+  return { left: left - areaRect.left, top: top - areaRect.top, width: right - left, height: bottom - top };
+}
+
 // Full-screen editor for the in-game HUD: drag the elements to move them (they snap to the edges,
 // the center and each other), and set each one's visibility, size and opacity in the panel.
+// The scoreboard and the stats box can be ungrouped into their parts, and grouped again.
 // Over a live game (room with a game running) the game shows the changes as they are made.
-// hud: player.hud; renderer: player.renderer (the show* toggles of the stats box); room: the room,
-// if any. onSave(layout) gets the resolved layout (see hudLayout.js savedHudLayout / hudToggles).
-export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }) {
+// hud: player.hud; renderer: player.renderer (the show* toggles of the stats box); chat:
+// player.chat; room: the room, if any. onSave(layout) gets the resolved layout (see hudLayout.js savedHudLayout / hudToggles).
+export default function HudLayoutEditor({ hud, renderer, chat, room, onSave, onClose }) {
   useT();
   const [areaRef, area] = useAreaSize();
   const [initialLayout] = useState(() => resolveHudLayout(hud, renderer));
@@ -166,26 +266,17 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     onClose();
   };
 
-  const update = (id, patch) => setLayout((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
-  const setStatsToggle = (toggle, value) => setLayout((prev) => ({ ...prev, stats: setStatsToggles(prev.stats, { [toggle]: value }) }));
+  const update = (id, patch) => setLayout((prev) => syncHudLayout({ ...prev, [id]: { ...prev[id], ...patch } }));
+  const setStatsToggle = (toggle, value) => setLayout((prev) => syncHudLayout({ ...prev, stats: setStatsToggles(prev.stats, { [toggle]: value }) }));
+
+  // What is on screen, and the selected one of them (grouping and ungrouping change which there are).
+  const ids = hudLayoutIds(layout);
+  const current = ids.includes(selected) ? selected : hudGroupOf(selected) ?? HUD_GROUPS[selected][0];
 
   // An element's box on the editor area (px), as drawn now; null while it is not drawn.
   const boxOf = (id) => {
-    const el = boxesRef.current[id], areaEl = areaRef.current;
-    if (!el || !areaEl) return null;
-    const rect = el.getBoundingClientRect(), areaRect = areaEl.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0) return null;
-    return { left: rect.left - areaRect.left, top: rect.top - areaRect.top, width: rect.width, height: rect.height };
-  };
-
-  // Out of the bar, the scoreboard or timer gets the bar's padding around it: keep that in place.
-  const outOfBarBox = (id, box) => {
-    const padding = 5 * layout[id].scale;
-    return { left: box.left - padding, top: box.top - padding, width: box.width + 2 * padding, height: box.height + 2 * padding };
-  };
-  const dragBox = (id) => {
-    const box = boxOf(id);
-    return box && isBarElement(id) && layout[id].inBar ? outOfBarBox(id, box) : box;
+    const el = boxesRef.current[id];
+    return el ? boxAround([el], areaRef.current) : null;
   };
 
   // The element placed to cover box (editor px), with that anchor or the one for where it is.
@@ -208,10 +299,10 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     e.stopPropagation();
     setSelected(id);
     e.currentTarget.focus({ preventScroll: true });
-    const box = dragBox(id);
+    const box = boxOf(id);
     if (!box) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    const others = HUD_ELEMENTS.filter((other) => other !== id).map(boxOf).filter(Boolean);
+    const others = ids.filter((other) => other !== id).map(boxOf).filter(Boolean);
     dragRef.current = { id, pointerId: e.pointerId, x: e.clientX, y: e.clientY, box, others, moved: false };
   };
 
@@ -236,13 +327,14 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     const delta = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (!delta) return;
     e.preventDefault();
-    const box = dragBox(id);
+    const box = boxOf(id);
     if (box) moveTo(id, { ...box, left: box.left + delta[0], top: box.top + delta[1] }, null);
   };
 
-  // Over a live game the real top bar shows under its box: the box only outlines it. The real
-  // stats box hides while the editor is open (hud.css): this one, with sample values, takes its place.
-  const isGhost = (id) => live && layout[id].visible && isBarElement(id);
+  // Over a live game the real scoreboard shows under its box: the box only outlines it. "OVERTIME!"
+  // shows in the game only in overtime, so here its text stays. The real stats box and chat hide
+  // while the editor is open (hud.css): these, with sample values, take their place.
+  const isGhost = (id) => live && layout[id].visible && (id === "scoreboard" || id === "score" || id === "timer");
 
   const editableProps = (id) => {
     const item = layout[id];
@@ -254,10 +346,10 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
       "data-label": elementLabel(id),
       className: classes(
         "hud-editable",
-        selected === id && "selected",
+        current === id && "selected",
         !item.visible && "hud-hidden",
         isGhost(id) && "ghost",
-        (item.inBar || anchorFractions(item.anchor).ay === 0) && "label-below",
+        !item.docked && anchorFractions(item.anchor).ay === 0 && "label-below",
       ),
       onPointerDown: (e) => startDrag(id, e),
       onPointerMove: moveDrag,
@@ -267,13 +359,14 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     };
   };
 
-  // Hidden elements out of the bar still show (faded) here, so they can be placed.
+  // Hidden parts of the scoreboard still show (faded) here, so they can be placed: each one when
+  // ungrouped, the whole bar when it shows nothing.
   const barLayout = useMemo(() => {
+    const { grouped, visible } = layout.scoreboard;
+    if (grouped && visible) return layout;
     const result = { ...layout };
-    for (const id of BAR_ELEMENTS) {
-      if (!layout[id].visible && !layout[id].inBar) result[id] = { ...layout[id], visible: true };
-    }
-    return result;
+    for (const id of HUD_GROUPS.scoreboard) result[id] = { ...layout[id], visible: true };
+    return syncHudLayout(result);
   }, [layout]);
 
   // A new anchor that keeps the element where it is.
@@ -282,14 +375,39 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     setLayout((prev) => ({ ...prev, [id]: box ? placed(prev[id], box, anchor) : { ...prev[id], anchor } }));
   };
 
-  const setInBar = (id, inBar) => {
-    if (inBar) return update(id, { inBar: true });
-    const box = dragBox(id);
-    setLayout((prev) => ({ ...prev, [id]: box ? placed(prev[id], box) : { ...prev[id], inBar: false } }));
+  const setDocked = (docked) => {
+    if (docked) return update("chat", { docked: true, anchor: "bottom", x: 0, y: 0 });
+    const box = boxOf("chat");
+    setLayout((prev) => ({ ...prev, chat: box ? placed(prev.chat, box) : { ...prev.chat, docked: false } }));
+  };
+
+  // The parts of the scoreboard stay where they show in it; those of the stats box are stacked
+  // where it is (stackHudBoxes).
+  const ungroup = (group) => {
+    const el = boxesRef.current[group];
+    const found = (part) => [...(el?.querySelectorAll(`[data-hud-part="${part}"]`) ?? [])];
+    let boxes = {};
+    for (const part of HUD_GROUPS[group]) boxes[part] = boxAround(found(part), areaRef.current);
+    if (group === "stats") {
+      const shown = HUD_GROUPS.stats.filter((part) => boxes[part]);
+      const sizes = Object.fromEntries(shown.map((part) => [part, {
+        width: boxes[part].width,
+        height: found(part).reduce((sum, node) => sum + node.getBoundingClientRect().height, 0),
+      }]));
+      const first = boxes[shown[0]];
+      boxes = first ? stackHudBoxes(sizes, first.left, first.top) : {};
+    }
+    setLayout((prev) => syncHudLayout(ungroupHud(prev, group, boxes, area.width, area.height)));
+    setSelected(HUD_GROUPS[group][0]);
+  };
+
+  const regroup = (group) => {
+    setLayout((prev) => groupHud(prev, group));
+    setSelected(group);
   };
 
   const resetSelected = () => {
-    setLayout((prev) => ({ ...prev, [selected]: resetHudElement(selected, prev[selected]) }));
+    setLayout((prev) => syncHudLayout({ ...prev, [current]: resetHudElement(current, prev[current]) }));
     setRevision((n) => n + 1);
   };
 
@@ -319,9 +437,29 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     onPointerCancel: endPanelDrag,
   };
 
-  const item = layout[selected];
-  const defaults = defaultHudElement(selected);
-  const isBar = isBarElement(selected);
+  const item = layout[current];
+  const defaults = defaultHudElement(current);
+  const isChat = current === "chat";
+  const group = isHudGroup(current) ? current : hudGroupOf(current);
+
+  const switches = () => {
+    if (current === "stats") return <StatsToggles values={item} onChange={setStatsToggle} />;
+    if (current === "scoreboard") {
+      return <BarPartToggles layout={layout} onChange={(id, value) => update(id, { visible: value })} />;
+    }
+    if (group === "stats") {
+      return <StatsToggles values={layout.stats} only={[STATS_PART_TOGGLES[current]]} onChange={setStatsToggle} />;
+    }
+    return (
+      <Toggle
+        key={current}
+        title={t("Visible")}
+        value={item.visible}
+        defaultValue={defaults.visible}
+        onChange={(value) => update(current, { visible: value })}
+      />
+    );
+  };
 
   return createPortal(
     // Clicks and keys here must not reach the game (a mouse button can be bound to kick, Tab
@@ -333,9 +471,10 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
     >
       <div ref={areaRef} className="game-state-view hud-edit-area">
         <div className="bar-container">
-          <HudBar hud={barLayout} red={0} blue={0} overtime={false} m1="0" m2="0" s1="0" s2="0" elementProps={editableProps} />
+          <HudBar hud={barLayout} red={0} blue={0} overtime={!layout.scoreboard.grouped} m1="0" m2="0" s1="0" s2="0" elementProps={editableProps} />
         </div>
-        <StatsSample item={layout.stats} elementProps={editableProps("stats")} />
+        <ChatSample layout={layout} chat={chat} elementProps={editableProps} />
+        <StatsSample layout={layout} elementProps={editableProps} />
         {guides?.x != null && <div className="hud-guide x" style={{ left: guides.x }} />}
         {guides?.y != null && <div className="hud-guide y" style={{ top: guides.y }} />}
       </div>
@@ -351,66 +490,62 @@ export default function HudLayoutEditor({ hud, renderer, room, onSave, onClose }
           </p>
           <div className="option-row">
             <div style={{ flex: 1 }}>{t("Element")}</div>
-            <select value={selected} onChange={(e) => setSelected(e.target.value)}>
-              {HUD_ELEMENTS.map((id) => (
+            <select value={current} onChange={(e) => setSelected(e.target.value)}>
+              {ids.map((id) => (
                 <option key={id} value={id}>
                   {layout[id].visible ? elementLabel(id) : t("{name} (hidden)", { name: elementLabel(id) })}
                 </option>
               ))}
             </select>
           </div>
-          {isBar ? (
-            <>
-              <Toggle
-                title={t("Visible")}
-                value={item.visible}
-                defaultValue={defaults.visible}
-                onChange={(value) => update(selected, { visible: value })}
-              />
-              <Toggle
-                title={t("In the top bar")}
-                value={item.inBar}
-                defaultValue={defaults.inBar}
-                onChange={(value) => setInBar(selected, value)}
-              />
-            </>
-          ) : (
-            <StatsToggles values={item} onChange={setStatsToggle} />
+          {group && (
+            <button type="button" onClick={() => (isHudGroup(current) ? ungroup(group) : regroup(group))}>
+              {isHudGroup(current) ? t("Ungroup") : t("Group again: {name}", { name: elementLabel(group) })}
+            </button>
           )}
-          {!item.inBar && (
+          {switches()}
+          {isChat && (
+            <Toggle
+              title={t("Docked at the bottom")}
+              value={item.docked}
+              defaultValue={defaults.docked}
+              onChange={setDocked}
+            />
+          )}
+          {!item.docked && (
             <SelectOption
               title={t("Anchor")}
               value={item.anchor}
-              options={ANCHORS.map((anchor) => ({ value: anchor, label: anchorLabel(anchor) }))}
+              options={(isChat ? CHAT_ANCHORS : ANCHORS).map((anchor) => ({ value: anchor, label: anchorLabel(anchor) }))}
               defaultValue={defaults.anchor}
-              onChange={(anchor) => reanchor(selected, anchor)}
+              onChange={(anchor) => reanchor(current, anchor)}
             />
           )}
           <SliderOption
-            key={`size-${selected}-${revision}`}
+            key={`size-${current}-${revision}`}
             title={t("Size (%)")}
             min={50}
             max={300}
             step={5}
             value={Math.round(item.scale * 100)}
             defaultValue={100}
-            onChange={(value) => update(selected, { scale: value / 100 })}
+            onChange={(value) => update(current, { scale: value / 100 })}
           />
           <SliderOption
-            key={`opacity-${selected}-${revision}`}
+            key={`opacity-${current}-${revision}`}
             title={t("Opacity (%)")}
             min={10}
             max={100}
             step={5}
             value={Math.round(item.opacity * 100)}
             defaultValue={100}
-            onChange={(value) => update(selected, { opacity: value / 100 })}
+            onChange={(value) => update(current, { opacity: value / 100 })}
           />
-          {isHost && !isBar && (
+          {group === "stats" && isHost && (
             <p className="hud-editor-note">{t("Ping, packet loss and the network graph are not shown in rooms you host.")}</p>
           )}
           <div className="hud-editor-buttons">
-            <button type="button" onClick={resetSelected} disabled={sameHudElement(item, resetHudElement(selected, item))}>
+            <button type="button" onClick={resetSelected} disabled={sameHudElement(item, resetHudElement(current, item))}>
               {t("Reset element")}
             </button>
             <button type="button" onClick={resetAll}>{t("Reset all")}</button>

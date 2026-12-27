@@ -1,45 +1,72 @@
 // The in-game HUD and where each part of it goes. The player arranges it in HudLayoutEditor;
-// GameStateGUI draws the scoreboard and the timer, the renderer the stats box (statsView.js: ping,
-// FPS, input lag, packet loss and the network graph, in HaxBall's look), all from the layout
-// resolveHudLayout() gives.
+// GameStateGUI draws the scoreboard, the renderer the stats box (statsView.js: ping, FPS, input
+// lag, packet loss and the network graph, in HaxBall's look) and ChatBox the chat, all from the
+// layout resolveHudLayout() gives.
 //
-// Saved in player.hud.elements as { [id]: { visible, inBar, anchor, x, y, scale, opacity } }:
+// The scoreboard and the stats box are groups (HUD_GROUPS). Grouped, a group is one element with
+// its classic design (the top bar, the box). Ungrouped, each of its parts is an element of its own,
+// floating over the game with no background.
+//
+// Saved in player.hud.elements as { [id]: { visible, anchor, x, y, scale, opacity } }:
 // - anchor: the corner, side or center of the game view the element sticks to; the same point of
 //   the element sits there (a "bottom-right" element keeps its bottom-right corner there), so a
 //   layout fits any screen size.
 // - x, y: px from that point (right, down); scale: size multiplier; opacity: 0.1-1.
-// - inBar (scoreboard, timer): inside the classic top bar, where anchor, x and y do not apply.
+// - grouped (scoreboard, stats): the group is shown as one, placed by its own entry; otherwise its
+//   parts are, each placed by theirs.
+// - docked (chat): in its classic place under the field, which leaves room for it; anchor, x and y
+//   do not apply. Out of it the chat floats, anchored to the bottom (it grows upwards).
+// - visible: of the parts of the scoreboard and of the chat. The scoreboard shows while any of its
+//   parts does.
 // - the stats box keeps no visible here: player.renderer.showNetGraph (the ping line and the
 //   graph), showFPS, showInputLag and showPacketLoss (the renderer's variables) show its lines, see
-//   STATS_TOGGLES. In a resolved layout its element carries those four switches, and visible says
-//   whether any of them is on (the box only shows then).
-// Anything missing or invalid falls back to the default, which is the classic layout. Entries of
-// elements there are no more (the FPS, input lag, network graph and packet loss texts the renderer
-// drew before the stats box) are ignored, and dropped the next time the layout is saved.
+//   STATS_TOGGLES. In a resolved layout the stats element carries those four switches, and it and
+//   its parts have visible following them.
+// Anything missing or invalid falls back to the default, which is the classic layout. HUDs saved
+// before the groups (a scoreboard and a timer, in or out of the bar) are converted, see
+// migrateHudElements(). Entries of elements there are no more are ignored, and dropped the next
+// time the layout is saved.
 
-export const HUD_ELEMENTS = ["scoreboard", "timer", "stats"];
-// Page elements of the top bar (GameStateGUI); the stats box is the renderer's.
-export const BAR_ELEMENTS = ["scoreboard", "timer"];
+export const HUD_GROUPS = {
+  scoreboard: ["score", "overtime", "timer"],
+  stats: ["ping", "fps", "inputLag", "packetLoss"],
+};
+export const HUD_ELEMENTS = ["scoreboard", ...HUD_GROUPS.scoreboard, "stats", ...HUD_GROUPS.stats, "chat"];
 export const ANCHORS = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"];
+
+// The chat floats anchored to the bottom only.
+export const CHAT_ANCHORS = ["bottom-left", "bottom", "bottom-right"];
 
 // The renderer variables (and player.renderer settings) that show the lines of the stats box, in
 // the order of the lines: ping (with the graph), FPS, input lag, packet loss.
 export const STATS_TOGGLES = ["showNetGraph", "showFPS", "showInputLag", "showPacketLoss"];
+// The switch of each part of the stats box.
+export const STATS_PART_TOGGLES = Object.fromEntries(HUD_GROUPS.stats.map((id, i) => [id, STATS_TOGGLES[i]]));
 
 export const MIN_SCALE = 0.5;
 export const MAX_SCALE = 3;
 export const MIN_OPACITY = 0.1;
 export const MAX_OFFSET = 4000;
 
+const element = (anchor, x, y, more) => ({ visible: true, anchor, x, y, scale: 1, opacity: 1, ...more });
+
 const DEFAULTS = {
-  // x and y only apply once moved out of the bar.
-  scoreboard: { visible: true, inBar: true, anchor: "top", x: -150, y: 0, scale: 1, opacity: 1 },
-  timer: { visible: true, inBar: true, anchor: "top", x: 115, y: 0, scale: 1, opacity: 1 },
+  // The classic top bar.
+  scoreboard: element("top", 0, 0, { grouped: true }),
+  // Where the parts go when there is nothing to take their place from (ungrouping in the editor
+  // leaves each one where it was in the group).
+  score: element("top", -150, 0),
+  overtime: element("top", 0, 40),
+  timer: element("top", 115, 0),
   // HaxBall's place: the bottom-left corner (the box keeps its 4 px margin inside its element).
-  stats: {
-    visible: true, anchor: "bottom-left", x: 0, y: 0, scale: 1, opacity: 1,
-    showNetGraph: true, showFPS: true, showInputLag: true, showPacketLoss: true,
-  },
+  stats: element("bottom-left", 0, 0, {
+    grouped: true, showNetGraph: true, showFPS: true, showInputLag: true, showPacketLoss: true,
+  }),
+  ping: element("bottom-left", 4, -84),
+  fps: element("bottom-left", 4, -56),
+  inputLag: element("bottom-left", 4, -30),
+  packetLoss: element("bottom-left", 4, -4),
+  chat: element("bottom", 0, 0, { docked: true }),
 };
 
 const ANCHOR_FRACTIONS = {
@@ -58,10 +85,33 @@ const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const round1 = (value) => Math.round(value * 10) / 10;
 
-export const isBarElement = (id) => BAR_ELEMENTS.includes(id);
+export const isHudGroup = (id) => Object.hasOwn(HUD_GROUPS, id);
+// The group a part belongs to, or null.
+export const hudGroupOf = (id) => Object.keys(HUD_GROUPS).find((group) => HUD_GROUPS[group].includes(id)) ?? null;
+
+// The elements a layout puts on screen: each group or its parts, and the chat.
+export function hudLayoutIds(layout) {
+  const ids = [];
+  for (const [group, parts] of Object.entries(HUD_GROUPS)) ids.push(...(layout[group].grouped ? [group] : parts));
+  ids.push("chat");
+  return ids;
+}
 
 export function defaultHudElement(id) {
   return { ...DEFAULTS[id] };
+}
+
+// A layout with what follows from other elements brought up to date: the visibility of the groups
+// and of the parts of the stats box.
+export function syncHudLayout(layout) {
+  const result = { ...layout };
+  for (const id of HUD_GROUPS.stats) {
+    result[id] = { ...result[id], visible: !!result.stats[STATS_PART_TOGGLES[id]] };
+  }
+  for (const [group, parts] of Object.entries(HUD_GROUPS)) {
+    result[group] = { ...result[group], visible: parts.some((id) => result[id].visible) };
+  }
+  return result;
 }
 
 export function defaultHudLayout() {
@@ -81,6 +131,11 @@ export function setStatsToggles(item, toggles) {
   return result;
 }
 
+const bottomAnchor = (anchor) => {
+  const { ax } = anchorFractions(anchor);
+  return CHAT_ANCHORS[ax * 2];
+};
+
 // A complete, valid element from whatever was saved for it.
 export function normalizeHudElement(id, saved) {
   const defaults = DEFAULTS[id];
@@ -93,35 +148,63 @@ export function normalizeHudElement(id, saved) {
     scale: isNumber(item.scale) ? clamp(item.scale, MIN_SCALE, MAX_SCALE) : defaults.scale,
     opacity: isNumber(item.opacity) ? clamp(item.opacity, MIN_OPACITY, 1) : defaults.opacity,
   };
-  if (isBarElement(id)) {
-    result.inBar = typeof item.inBar === "boolean" ? item.inBar : defaults.inBar;
-    return result;
+  if (isHudGroup(id)) result.grouped = typeof item.grouped === "boolean" ? item.grouped : defaults.grouped;
+  if (id === "chat") {
+    result.docked = typeof item.docked === "boolean" ? item.docked : defaults.docked;
+    result.anchor = bottomAnchor(result.anchor);
   }
+  if (id !== "stats") return result;
   for (const toggle of STATS_TOGGLES) result[toggle] = defaults[toggle];
   return setStatsToggles(result, item);
+}
+
+// HUDs saved before the groups had a scoreboard and a timer (with its "OVERTIME!"), each in the top
+// bar or out of it (inBar). With both in the bar they are the grouped scoreboard; with one out of
+// it, the parts, each where it was. A HUD of today always says whether the scoreboard is grouped.
+export function migrateHudElements(saved) {
+  const elements = isObject(saved) ? saved : {};
+  const board = isObject(elements.scoreboard) ? elements.scoreboard : null;
+  const clock = isObject(elements.timer) ? elements.timer : null;
+  if (typeof board?.grouped === "boolean" || (!board && !clock)) return elements;
+
+  const size = (item) => ({ scale: item?.scale, opacity: item?.opacity });
+  const placed = (item) => (item?.inBar === false ? { anchor: item.anchor, x: item.x, y: item.y, ...size(item) } : size(item));
+  const split = board?.inBar === false || clock?.inBar === false;
+  const result = {
+    ...elements,
+    scoreboard: split ? { grouped: false } : { grouped: true, ...size(board?.visible === false ? clock : board) },
+    score: { ...(split ? placed(board) : {}), visible: board?.visible },
+    timer: { ...(split ? placed(clock) : {}), visible: clock?.visible },
+    overtime: { visible: clock?.visible },
+  };
+  if (split) {
+    // "OVERTIME!" was part of the timer: next to it, on the side that has room.
+    const timer = normalizeHudElement("timer", result.timer);
+    const step = anchorFractions(timer.anchor).ay > 0.5 ? -35 : 35;
+    result.overtime = { ...result.timer, anchor: timer.anchor, x: timer.x, y: timer.y + step };
+  }
+  return result;
 }
 
 // The layout to draw: player.hud, with the lines of the stats box shown as the renderer settings
 // say (player.renderer, or anything with showNetGraph/showFPS/showInputLag/showPacketLoss). This
 // is also what migrates players from before the HUD layout: they keep the classic spots and toggles.
 export function resolveHudLayout(savedHud, toggles) {
-  const elements = isObject(savedHud) && isObject(savedHud.elements) ? savedHud.elements : {};
+  const elements = migrateHudElements(savedHud?.elements);
   const layout = {};
   for (const id of HUD_ELEMENTS) layout[id] = normalizeHudElement(id, elements[id]);
   layout.stats = setStatsToggles(layout.stats, toggles);
-  return layout;
+  return syncHudLayout(layout);
 }
 
 // What player.hud keeps of a layout: everything but the switches of the stats box, which the
-// renderer settings hold.
+// renderer settings hold, and what follows from other elements.
 export function savedHudLayout(layout) {
   const elements = {};
   for (const id of HUD_ELEMENTS) {
     const item = normalizeHudElement(id, layout?.[id]);
-    if (!isBarElement(id)) {
-      delete item.visible;
-      for (const toggle of STATS_TOGGLES) delete item[toggle];
-    }
+    if (isHudGroup(id) || hudGroupOf(id) === "stats") delete item.visible;
+    for (const toggle of STATS_TOGGLES) delete item[toggle];
     elements[id] = item;
   }
   return { elements };
@@ -138,27 +221,59 @@ export function hudToggles(layout) {
 // elements there are no more are left out.
 export function updateSavedHudElement(savedHud, id, patch) {
   const hud = isObject(savedHud) ? savedHud : {};
-  const saved = isObject(hud.elements) ? hud.elements : {};
+  const saved = migrateHudElements(hud.elements);
   const elements = {};
   for (const known of HUD_ELEMENTS) if (known in saved) elements[known] = saved[known];
+  // It always says whether the scoreboard is grouped, so it is not taken for an older HUD.
+  elements.scoreboard = { grouped: DEFAULTS.scoreboard.grouped, ...elements.scoreboard };
   return { ...hud, elements: { ...elements, [id]: { ...(isObject(elements[id]) ? elements[id] : {}), ...patch } } };
 }
 
 // The element with its classic place, size and opacity, keeping what it shows.
 export function resetHudElement(id, item) {
   const reset = defaultHudElement(id);
-  if (!isBarElement(id)) return setStatsToggles(reset, item);
+  if (id === "stats") return setStatsToggles(reset, item);
   return { ...reset, visible: item?.visible ?? reset.visible };
 }
 
 export function resetHudLayout(layout) {
   const result = {};
   for (const id of HUD_ELEMENTS) result[id] = resetHudElement(id, layout?.[id]);
-  return result;
+  return syncHudLayout(result);
 }
 
 export function sameHudElement(a, b) {
   return Object.keys({ ...a, ...b }).every((key) => a?.[key] === b?.[key]);
+}
+
+// Boxes one under the other, from the top left of the first: { [id]: { width, height } } in order.
+// The stats box's graph is under all its lines, but goes with the ping once apart: stacked, the
+// parts take the room of the box without covering each other.
+export function stackHudBoxes(sizes, left, top) {
+  const boxes = {};
+  for (const [id, { width, height }] of Object.entries(sizes)) {
+    boxes[id] = { left, top, width, height };
+    top += height;
+  }
+  return boxes;
+}
+
+// The group split into its parts: each one where its box is on a view of width x height (boxes:
+// { [part]: { left, top, width, height } }; a part with no box keeps its own place), with the size
+// and opacity of the group.
+export function ungroupHud(layout, group, boxes, width, height) {
+  const { scale, opacity } = layout[group];
+  const result = { ...layout, [group]: { ...layout[group], grouped: false } };
+  for (const id of HUD_GROUPS[group]) {
+    const item = { ...result[id], scale, opacity };
+    result[id] = boxes?.[id] ? placeHudBox(item, boxes[id], width, height) : item;
+  }
+  return result;
+}
+
+// The group as one again, where it was before.
+export function groupHud(layout, group) {
+  return { ...layout, [group]: { ...layout[group], grouped: true } };
 }
 
 export function anchorFractions(anchor) {
@@ -189,8 +304,11 @@ export function anchorForBox(box, width, height) {
 }
 
 // The element placed so that it covers box on a view of width x height: anchored as given (or by
-// where the box is) with the offsets that keep it there. A bar element leaves the bar.
-export function placeHudBox(item, box, width, height, anchor = anchorForBox(box, width, height)) {
+// where the box is) with the offsets that keep it there. The chat leaves its dock, and stays
+// anchored to the bottom.
+export function placeHudBox(item, box, width, height, wanted = anchorForBox(box, width, height)) {
+  const isChat = "docked" in item;
+  const anchor = isChat ? bottomAnchor(wanted) : wanted;
   const { ax, ay } = anchorFractions(anchor);
   const placed = {
     ...item,
@@ -198,7 +316,7 @@ export function placeHudBox(item, box, width, height, anchor = anchorForBox(box,
     x: round1(clamp(box.left + ax * box.width - ax * width, -MAX_OFFSET, MAX_OFFSET)),
     y: round1(clamp(box.top + ay * box.height - ay * height, -MAX_OFFSET, MAX_OFFSET)),
   };
-  if ("inBar" in item) placed.inBar = false;
+  if (isChat) placed.docked = false;
   return placed;
 }
 
@@ -231,8 +349,8 @@ export function snapHudBox(box, width, height, others = [], threshold = 6) {
 const HIDDEN_STYLE = { display: "none" };
 const percent = (fraction) => `${fraction * 100}%`;
 
-// How an element out of the top bar (and the stats box) is placed over the game area, as a React
-// style: its anchor point at the anchor plus x, y (kept inside the area), scaled from that point.
+// How an element floating over the game area is placed, as a React style: its anchor point at the
+// anchor plus x, y (kept inside the area), scaled from that point.
 export function hudFreeStyle(item) {
   const { ax, ay } = anchorFractions(item.anchor);
   const style = {
@@ -245,31 +363,48 @@ export function hudFreeStyle(item) {
   return style;
 }
 
-// How GameStateGUI places the scoreboard and timer (React styles):
-// { free, empty, tall, scoreboard: { free, style }, timer: { free, style } }.
-// free: some element is out of the bar, placed over the whole game area; empty: none is left in
-// the bar; tall: one in the bar is bigger than it. The classic layout gives no styles at all.
+// How GameStateGUI places the scoreboard (React styles):
+// { grouped, free, empty, style, parts: { score, overtime, timer: { visible, style } } }.
+// grouped: the top bar, placed by style (parts: only what hides); otherwise each part by its own.
+// free: something is placed over the whole game area; empty: the grouped bar shows nothing.
+// The classic layout gives no styles at all.
 export function hudBarPlacement(layout) {
-  const inBar = (id) => layout[id].visible && layout[id].inBar;
-  const place = (id) => {
+  const group = layout.scoreboard;
+  const parts = {};
+  for (const id of HUD_GROUPS.scoreboard) {
     const item = layout[id];
-    if (!item.visible) return { free: false, style: HIDDEN_STYLE };
-    if (item.inBar) {
-      const style = {};
-      if (item.scale !== 1) style.zoom = item.scale;
-      if (item.opacity !== 1) style.opacity = item.opacity;
-      return { free: false, style };
-    }
-    return { free: true, style: hudFreeStyle(item) };
-  };
-  const scoreboard = place("scoreboard"), timer = place("timer");
-  // The scoreboard keeps its gap to the timer only while the timer is next to it.
-  if (inBar("scoreboard") && !inBar("timer")) scoreboard.style = { ...scoreboard.style, marginRight: 0 };
-  return {
-    free: scoreboard.free || timer.free,
-    empty: !inBar("scoreboard") && !inBar("timer"),
-    tall: BAR_ELEMENTS.some((id) => inBar(id) && layout[id].scale > 1),
-    scoreboard,
-    timer,
-  };
+    const style = !item.visible ? HIDDEN_STYLE : group.grouped ? {} : hudFreeStyle(item);
+    parts[id] = { visible: item.visible, style };
+  }
+  if (!group.grouped) return { grouped: false, free: true, empty: false, style: {}, parts };
+
+  const classic = group.anchor === "top" && group.x === 0 && group.y === 0 && group.scale === 1;
+  const style = classic ? {} : hudFreeStyle(group);
+  if (classic && group.opacity !== 1) style.opacity = group.opacity;
+  // The scoreboard keeps its gap to the timer only while the timer is there.
+  if (!parts.timer.visible) parts.score.style = { ...parts.score.style, marginRight: 0 };
+  return { grouped: true, free: !classic, empty: !group.visible, style, parts };
+}
+
+// How the chat goes: { free, hidden, style, opacity, scale }. style: of the chat box; opacity: of
+// its contents (the box's own is the "toggle chat" key's). With the room view open (inRoomView) it
+// is the classic chat: the HUD layout is the game's. height: the chat's, in px.
+export function hudChatPlacement(layout, inRoomView, height) {
+  const item = layout.chat;
+  if (inRoomView) return { free: false, hidden: false, style: {}, opacity: 1, scale: 1 };
+  let style = {};
+  if (!item.docked) {
+    style = hudFreeStyle(item);
+    delete style.opacity;
+    // Its bottom stays low enough for the whole chat to be on screen.
+    style.top = style.top.replace("clamp(0px,", `clamp(${round1((Number(height) || 0) * item.scale)}px,`);
+  } else if (item.scale !== 1) {
+    style = { transform: `scale(${item.scale})`, transformOrigin: "50% 100%" };
+  }
+  return { free: !item.docked, hidden: !item.visible, style, opacity: item.opacity, scale: item.scale };
+}
+
+// The room the field leaves under it for the chat (px), for a chat box of that height.
+export function hudChatPadding(item, height) {
+  return item.visible && item.docked ? height * item.scale : 0;
 }

@@ -1,57 +1,104 @@
 import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from "react";
 import { t, useT } from "../../../i18n/index.js";
 import { usePlayerData } from "../../../hooks/usePlayerData.jsx";
-import { hudBarPlacement, resolveHudLayout } from "../hudLayout.js";
-import { useHudPreview } from "../hudPreview.js";
+import { hudBarPlacement } from "../hudLayout.js";
+import { useHudLayout } from "../hudPreview.js";
 import "../../../assets/css/hud.css";
 
 const noElementProps = () => undefined;
 const classes = (...names) => names.filter(Boolean).join(" ");
 
-// The top bar: scoreboard and timer, placed as the HUD layout says (hudLayout.js). Also drawn by
-// HudLayoutEditor, which passes elementProps(id) to make them draggable.
+// The scoreboard, placed as the HUD layout says (hudLayout.js): grouped, the classic top bar;
+// ungrouped, the goals and teams, "OVERTIME!" and the timer floating each on its own. Also drawn by
+// HudLayoutEditor, which passes elementProps(id) to make them draggable, and measures the parts by
+// their data-hud-part.
 // The timer's className must not change once mounted: GameStateGUI toggles "time-warn" and
 // "blink" on it.
 export function HudBar({ hud, red, blue, overtime, m1, m2, s1, s2, timerRef, elementProps = noElementProps }) {
-  const barRef = useRef(null);
+  const anchorRef = useRef(null);
   const placement = useMemo(() => hudBarPlacement(hud), [hud]);
-  // An element out of the bar is placed over the whole game area: stretch the bar's container to it.
+  const { grouped, parts } = placement;
+  // Anything out of the classic place is placed over the whole game area: stretch the bar's
+  // container to it.
   useLayoutEffect(() => {
-    const container = barRef.current?.parentElement;
+    const container = anchorRef.current?.closest(".bar-container");
     if (!container || !placement.free) return;
     container.classList.add("hud-free");
     return () => container.classList.remove("hud-free");
   }, [placement.free]);
-  const scoreboardProps = elementProps("scoreboard");
-  const timerProps = elementProps("timer");
-  return (
-    <div ref={barRef} className="bar" data-hud-empty={placement.empty || undefined} data-hud-tall={placement.tall || undefined}>
-      <div
-        {...scoreboardProps}
-        className={classes("scoreboard", scoreboardProps?.className)}
-        style={placement.scoreboard.style}
-        data-hud-free={placement.scoreboard.free || undefined}
-      >
-        <div className="teamicon red" />
-        <div className="score">{red}</div>
-        <div className="-">-</div>
-        <div className="score">{blue}</div>
-        <div className="teamicon blue" />
+
+  const score = (
+    <>
+      <div className="teamicon red" />
+      <div className="score">{red}</div>
+      <div className="-">-</div>
+      <div className="score">{blue}</div>
+      <div className="teamicon blue" />
+    </>
+  );
+  const overtimeOn = overtime && parts.overtime.visible;
+  // In the bar without a timer, "OVERTIME!" has its gap on the side of the goals.
+  const overtimeGap = grouped && !parts.timer.visible ? { margin: "0 0 0 20px" } : undefined;
+  const overtimeText = (
+    <span className={`overtime ${overtimeOn ? 'on' : ''}`} style={overtimeGap} data-hud-part="overtime">
+      {t("OVERTIME!")}
+    </span>
+  );
+  const digit = (value, key, style) => (
+    <span key={key} className="digit" data-value={value} data-hud-part="timer" style={style}>{value}</span>
+  );
+  const digits = (style) => [
+    digit(m1, "m1", style),
+    digit(m2, "m2", style),
+    <span key="colon" className="null" data-value=":" data-hud-part="timer" style={style}>:</span>,
+    digit(s1, "s1", style),
+    digit(s2, "s2", style),
+  ];
+  // Keeps the page compositing (see game.css): it stays in whatever the layout shows.
+  const fpsLimitFix = <div ref={anchorRef} className="fps-limit-fix" />;
+
+  if (!grouped) {
+    const floating = (id, name, ref, children) => {
+      const props = elementProps(id);
+      return (
+        <div
+          ref={ref}
+          {...props}
+          className={classes(name, "hud-float", props?.className)}
+          style={parts[id].style}
+        >
+          {children}
+        </div>
+      );
+    };
+    return (
+      <div className="bar" data-hud-ungrouped="">
+        {floating("score", "scoreboard", undefined, score)}
+        {fpsLimitFix}
+        {floating("overtime", "game-overtime-view game-timer-view", undefined, overtimeText)}
+        {floating("timer", "game-timer-view", timerRef, digits())}
       </div>
-      <div className="fps-limit-fix" />
-      <div
-        ref={timerRef}
-        {...timerProps}
-        className={classes("game-timer-view", timerProps?.className)}
-        style={placement.timer.style}
-        data-hud-free={placement.timer.free || undefined}
-      >
-        <span className={`overtime ${overtime ? 'on' : ''}`}>{t("OVERTIME!")}</span>
-        <span className="digit" data-value={m1}>{m1}</span>
-        <span className="digit" data-value={m2}>{m2}</span>
-        <span className="null" data-value=":">:</span>
-        <span className="digit" data-value={s1}>{s1}</span>
-        <span className="digit" data-value={s2}>{s2}</span>
+    );
+  }
+
+  const groupProps = elementProps("scoreboard");
+  // Without a timer, only "OVERTIME!" while it shows takes room in the bar.
+  const timerShown = parts.timer.visible || overtimeOn;
+  return (
+    <div
+      {...groupProps}
+      className={classes("bar", groupProps?.className)}
+      style={placement.style}
+      data-hud-free={placement.free || undefined}
+      data-hud-empty={placement.empty || undefined}
+    >
+      <div className="scoreboard" style={parts.score.style} data-hud-part="score">
+        {score}
+      </div>
+      {fpsLimitFix}
+      <div ref={timerRef} className="game-timer-view" style={timerShown ? undefined : { display: "none" }}>
+        {overtimeText}
+        {digits(parts.timer.visible ? undefined : parts.timer.style)}
       </div>
     </div>
   );
@@ -61,9 +108,8 @@ export function HudBar({ hud, red, blue, overtime, m1, m2, s1, s2, timerRef, ele
 export default function GameStateGUI({ roomRef, layout }) {
   useT();
   const { player } = usePlayerData();
-  const preview = useHudPreview();
-  const savedLayout = useMemo(() => resolveHudLayout(player.hud, player.renderer), [player.hud, player.renderer]);
-  const hud = layout ?? preview ?? savedLayout;
+  const playerLayout = useHudLayout(player);
+  const hud = layout ?? playerLayout;
   const [roomScore, setRoomScore] = useState({ red: 0, blue: 0 });
   const [overtime, setOvertime] = useState(false);
   const [m1, setM1] = useState("0");
@@ -90,16 +136,14 @@ export default function GameStateGUI({ roomRef, layout }) {
       const elapsedGameTime = gameState.timeElapsed | 0;
       const s = elapsedGameTime % 60, m = (elapsedGameTime / 60) | 0;
       // Last 30 seconds: the timer blinks red. It is a class switched on and off by this poll, not
-      // a CSS animation: an endless animation over the game canvas made the game stutter.
+      // a CSS animation: an endless animation over the game canvas made the game stutter. The
+      // timer's element changes when the scoreboard is grouped or ungrouped, so it is asked every time.
+      const timer = timerView.current;
       if (elapsedGameTime < totalGameTime && elapsedGameTime > totalGameTime - 30) {
-        if (!oldGUIValues.timeWarningActive) {
-          timerView.current.classList.add("time-warn");
-          oldGUIValues.timeWarningActive = true;
-        }
-        timerView.current.classList.toggle("blink");
-      } else if (oldGUIValues.timeWarningActive) {
-        timerView.current.classList.remove("time-warn", "blink");
-        oldGUIValues.timeWarningActive = false;
+        timer?.classList.add("time-warn");
+        timer?.classList.toggle("blink");
+      } else if (timer?.classList.contains("time-warn")) {
+        timer.classList.remove("time-warn", "blink");
       }
       if (totalGameTime !== 0 && elapsedGameTime > totalGameTime) {
         if (!oldGUIValues.overtimeActive) { setOvertime(true); oldGUIValues.overtimeActive = true; }

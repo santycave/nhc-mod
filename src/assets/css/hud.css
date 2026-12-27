@@ -1,5 +1,5 @@
-/* In-game HUD layout (src/features/game/hudLayout.js). The classic top bar adds nothing here: these
-   rules only apply once the player moves, resizes or hides the scoreboard or the timer. */
+/* In-game HUD layout (src/features/game/hudLayout.js). The classic HUD adds nothing here: these
+   rules only apply once the player moves, resizes or ungroups something. */
 
 /* The stats box (statsView.js): HaxBall's .stats-view (game.css) over the game area, where the HUD
    layout puts it (the bottom-left corner by default). Never in the way of clicks or touches. */
@@ -13,33 +13,83 @@
     width: 110px
 }
 
-/* A scoreboard or timer out of the top bar is placed over the whole game area */
+/* A scoreboard out of its classic place, or ungrouped, is placed over the whole game area */
 .game-state-view .bar-container.hud-free {
     bottom: 0
 }
 
-.game-state-view .bar-container .bar>[data-hud-free] {
+/* The grouped scoreboard, moved: the same bar, wherever it goes */
+.game-state-view .bar-container .bar[data-hud-free] {
     position: absolute;
-    box-sizing: border-box;
-    height: 35px;
-    margin: 0;
-    padding: 5px;
-    border-radius: 5px;
-    background-color: var(--bg-game-bar)
+    width: max-content;
+    border-radius: 5px
 }
 
-/* Out of the bar, the timer only makes room for "OVERTIME!" while it shows */
-.game-state-view .bar-container .game-timer-view[data-hud-free]>.overtime:not(.on) {
-    display: none
+/* Ungrouped: no bar, only its parts, each placed on its own */
+.game-state-view .bar-container .bar[data-hud-ungrouped] {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: auto;
+    padding: 0;
+    background: none
+}
+
+.game-state-view .bar-container .bar>.hud-float {
+    position: absolute;
+    margin: 0;
+    white-space: nowrap;
+    color: #fff;
+    text-shadow: 1px 1px 1px #000, 0 0 4px #000
+}
+
+.game-state-view .bar-container .bar>.hud-float>.teamicon {
+    box-shadow: 0 0 4px #000
+}
+
+.game-state-view .bar-container .bar>.hud-float>.overtime {
+    margin: 0
 }
 
 .game-state-view .bar-container .bar[data-hud-empty] {
     background: none
 }
 
-.game-state-view .bar-container .bar[data-hud-tall] {
-    height: auto;
-    min-height: 35px
+/* The parts of an ungrouped stats box: their text alone, with no box */
+.game-state-view>.stats-view-container.stats-part>.stats-view {
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: #fff
+}
+
+/* A chat moved from under the field floats over it (the wrapper lets clicks through) */
+.game-view>.bottom-section.hud-free-chat {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    pointer-events: none
+}
+
+.game-view>.bottom-section.hud-free-chat>.chatbox-view {
+    position: absolute;
+    margin: 0;
+    width: min(800px, 45vw);
+    min-width: 0;
+    max-width: calc(100vw - 10px)
+}
+
+.game-view>.bottom-section.hud-free-chat>.bottom-spacer {
+    display: none
+}
+
+.bottom-section.hud-free-chat:not(.hidden):not(.chat-hidden)>.chatbox-view,
+.bottom-section.hud-free-chat.chat-hidden>.chatbox-view:focus-within {
+    pointer-events: auto
 }
 
 /* Settings > Video: group titles, as in the theme editor */
@@ -77,8 +127,28 @@
     outline-offset: 2px
 }
 
-.hud-editor .hud-edit-area .bar>.hud-editable:not([data-hud-free]) {
+.hud-editor .hud-edit-area .bar.hud-editable:not([data-hud-free]) {
     position: relative
+}
+
+/* The chat sample, over the whole edit area; docked: centered at the bottom */
+.hud-editor .hud-edit-area>.chatbox-view {
+    position: absolute;
+    margin: 0;
+    width: min(800px, 45vw);
+    min-width: 0;
+    max-width: calc(100vw - 10px)
+}
+
+.hud-editor .hud-edit-area>.chatbox-view.docked {
+    left: 50%;
+    bottom: 0;
+    transform-origin: 50% 100%
+}
+
+/* Stacked parts: a name only for the one in hand, so they don't cover each other */
+.hud-editor .stats-part.hud-editable:not(.selected):not(:hover)::after {
+    display: none
 }
 
 .hud-editor .hud-editable:focus {
@@ -115,12 +185,20 @@
 }
 
 /* Hidden elements stay in the editor, faded, so they can still be placed */
+.hud-editor .bar.hud-editable.hud-hidden>*,
 .hud-editor .bar>.hud-editable.hud-hidden>*,
+.hud-editor .chatbox-view.hud-hidden>.chatbox-view-contents,
 .hud-editor .stats-view-container.hud-hidden>.stats-view {
-    opacity: .35
+    opacity: .35 !important
 }
 
-.hud-editor .bar>.hud-editable.hud-hidden[data-hud-free] {
+/* A hidden "OVERTIME!" keeps its text readable enough to be placed */
+.hud-editor .bar>.hud-editable.hud-hidden>.overtime {
+    visibility: visible;
+    animation: none
+}
+
+.hud-editor .bar.hud-editable.hud-hidden {
     background-color: transparent
 }
 
@@ -130,12 +208,14 @@
     background: none !important
 }
 
+.hud-editor .bar.hud-editable.ghost>*,
 .hud-editor .bar>.hud-editable.ghost>* {
     visibility: hidden
 }
 
-/* The game's stats box hides while the editor is open: the editor's, with sample values, takes its
-   place (its lines only show once measured, so it may not match the sample's size) */
+/* The game's stats box and chat hide while the editor is open: the editor's, with sample values,
+   take their place (the stats lines only show once measured, so they may not match its size) */
+body.hud-editing .game-view .chatbox-view,
 body.hud-editing .game-view .stats-view-container {
     visibility: hidden
 }

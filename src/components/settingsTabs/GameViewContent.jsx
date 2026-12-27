@@ -2,8 +2,8 @@ import { useState } from "react";
 import Toggle from "../Toggle";
 import NumericInput from "../NumericInput";
 import playerDefaultValues from "../../hooks/PlayerDataDefaultValues";
-import HudLayoutEditor, { StatsToggles } from "../../features/game/components/HudLayoutEditor.jsx";
-import { defaultHudElement, hudToggles, resolveHudLayout, savedHudLayout, updateSavedHudElement } from "../../features/game/hudLayout.js";
+import HudLayoutEditor, { StatsToggles, BarPartToggles } from "../../features/game/components/HudLayoutEditor.jsx";
+import { hudToggles, resolveHudLayout, savedHudLayout, updateSavedHudElement } from "../../features/game/hudLayout.js";
 import FieldBackgroundSelector from "./VideoComponents/FieldBackgroundSelector.jsx";
 import { groupChanger } from "./settingChanges.js";
 import { t, useT } from "../../i18n/index.js";
@@ -16,7 +16,7 @@ export default function GameViewContent({ player, setPlayerField, roomRef }) {
   const renderer = player.renderer;
   const rendererChanged = groupChanger(player, setPlayerField, "renderer", roomRef);
 
-  // HUD: the scoreboard and timer are shown or hidden in player.hud; the lines of the stats box
+  // HUD: the parts of the scoreboard are shown or hidden in player.hud; the lines of the stats box
   // (ping and network graph, FPS, input lag, packet loss) by their renderer toggles (see hudLayout.js).
   const [editingHud, setEditingHud] = useState(false);
   const hudLayout = resolveHudLayout(player.hud, renderer);
@@ -75,23 +75,13 @@ export default function GameViewContent({ player, setPlayerField, roomRef }) {
         <div style={{ flex: 1 }}>{t("Position, size and opacity of each element")}</div>
         <button type="button" onClick={() => setEditingHud(true)}>{t("Edit HUD")}</button>
       </div>
-      <Toggle
-        title={t("Show scoreboard")}
-        value={hudLayout.scoreboard.visible}
-        defaultValue={defaultHudElement("scoreboard").visible}
-        onChange={(value) => hudVisibleChanged("scoreboard", value)}
-      />
-      <Toggle
-        title={t("Show timer")}
-        value={hudLayout.timer.visible}
-        defaultValue={defaultHudElement("timer").visible}
-        onChange={(value) => hudVisibleChanged("timer", value)}
-      />
+      <BarPartToggles layout={hudLayout} onChange={hudVisibleChanged} />
       <StatsToggles values={renderer} onChange={rendererChanged} />
       {editingHud && (
         <HudLayoutEditor
           hud={player.hud}
           renderer={renderer}
+          chat={player.chat}
           room={roomRef}
           onSave={saveHud}
           onClose={() => setEditingHud(false)}

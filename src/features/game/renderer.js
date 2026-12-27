@@ -1,4 +1,4 @@
-import { STATS_TOGGLES, defaultHudLayout } from "./hudLayout.js";
+import { STATS_TOGGLES, defaultHudLayout, hudChatPadding } from "./hudLayout.js";
 import { createFpsCounter, createInputLagMeter } from "./statsBox.js";
 import { createStatsView } from "./statsView.js";
 import { watchGameRenderer } from "../debug/rendererWatch.js";
@@ -1819,6 +1819,12 @@ export default function(API, params){
   // until setHudLayout gives one).
   var hudHidden = false;
   var hudLayout = defaultHudLayout();
+  // The chat box's height; the field leaves room for it while it is docked under it.
+  var chatHeight = 0;
+
+  function applyChatPadding(){
+    thisRenderer.bottomPaddingPx = hudChatPadding(hudLayout.chat, chatHeight);
+  }
 
   function applyHudVisibility(){
     if (!statsView) return;
@@ -1849,8 +1855,9 @@ export default function(API, params){
         if (thisRenderer[toggle] !== layout.stats[toggle]) thisRenderer[toggle] = layout.stats[toggle];
       }
     }
-    statsView?.setPlacement(hudLayout.stats);
+    statsView?.setPlacement(hudLayout);
     applyHudVisibility();
+    applyChatPadding();
   };
 
   function handleNetPingChange(raw, median, max){
@@ -1889,14 +1896,15 @@ export default function(API, params){
   this.initialize = function(){
   var bottomEl = document.getElementsByClassName("chatbox-view")[0];
   this.resizeObserver = new ResizeObserver(function(entries){
-    thisRenderer.bottomPaddingPx = entries[0].contentRect.height;
+    chatHeight = entries[0].contentRect.height;
+    applyChatPadding();
   });
   this.resizeObserver.observe(bottomEl);
   if (thisRenderer.room) thisRenderer.room.onPingChange = handleNetPingChange;
   // The stats box goes over the game area the canvas is in.
   if (!statsView && params.canvas?.parentElement){
     statsView = createStatsView(params.canvas.parentElement);
-    statsView.setPlacement(hudLayout.stats);
+    statsView.setPlacement(hudLayout);
     applyHudVisibility();
   }
     function loadScript(src, onload){
