@@ -347,118 +347,100 @@ export default function CreateRoom() {
         <h1>{t("Create room")}</h1>
         <div className="create-room-body">
           <div className="create-room-form" onKeyDown={onFormKeyDown}>
-            <div className="create-room-choice" role="tablist">
-              <button type="button" className={scriptMode ? "" : "active"} onClick={() => changeMode("form")}>{t("Form")}</button>
-              <button type="button" className={scriptMode ? "active" : ""} onClick={() => changeMode("script")}>{t("Script")}</button>
-            </div>
+            <fieldset className="create-room-fields" disabled={scriptMode}>
+              <div className="label-input">
+                <label htmlFor="create-room-name">{t("Room name:")}</label>
+                <input
+                  id="create-room-name"
+                  value={name}
+                  maxLength={ROOM_NAME_MAX_LENGTH}
+                  placeholder={defaultRoomName(player.name)}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div className="label-input">
+                <label htmlFor="create-room-password">{t("Password:")}</label>
+                <input
+                  id="create-room-password"
+                  value={password}
+                  placeholder={t("None")}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              <div className="label-input">
+                <label htmlFor="create-room-token">
+                  {t("Token:")} <a href="https://www.haxball.com/headlesstoken" onClick={openExternal('https://www.haxball.com/headlesstoken')}>{t("get")}</a>
+                </label>
+                <input id="create-room-token" value={token} placeholder={t("Optional")} onChange={(e) => setToken(e.target.value)} />
+              </div>
+              <p className="create-room-hint">{t("Without a token, Haxball's captcha opens when you create the room.")}</p>
+              <div className="label-input">
+                <label htmlFor="create-room-max">{t("Max players:")}</label>
+                <select id="create-room-max" value={maxPl} onChange={(e) => setMaxPl(Number(e.target.value))}>
+                  {PLAYER_COUNTS.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </div>
+              <div className="create-room-choice">
+                <button type="button" className={geoMode === "auto" ? "active" : ""} onClick={() => setGeoMode("auto")}>{t("Automatic")}</button>
+                <button type="button" className={geoMode === "custom" ? "active" : ""} onClick={chooseCustomGeo}>{t("Custom")}</button>
+              </div>
+              {geoMode === "auto" ? (
+                <p className="create-room-hint create-room-auto-geo">
+                  {player.geo ? (
+                    <>
+                      <span className={`flagico f-${player.geo.flag}`} />
+                      {t("Where you are: {lat}, {lon}", { lat: formatCoordinate(player.geo.lat), lon: formatCoordinate(player.geo.lon) })}
+                    </>
+                  ) : t("Where you are, as Haxball locates you.")}
+                </p>
+              ) : (
+                <>
+                  <div className="create-room-geo">
+                    <div className={`label-input${latError ? " invalid" : ""}`}>
+                      <label htmlFor="create-room-lat">{t("Latitude")}</label>
+                      <input id="create-room-lat" inputMode="decimal" value={latText} placeholder="-34.6" onChange={(e) => setLatText(e.target.value)} />
+                    </div>
+                    <div className={`label-input${lonError ? " invalid" : ""}`}>
+                      <label htmlFor="create-room-lon">{t("Longitude")}</label>
+                      <input id="create-room-lon" inputMode="decimal" value={lonText} placeholder="-58.4" onChange={(e) => setLonText(e.target.value)} />
+                    </div>
+                    <button type="button" className="create-room-map-btn" onClick={openMap}>
+                      <GlobeIcon />
+                      <span className="tooltip">{t("Pick on the map")}</span>
+                    </button>
+                  </div>
+                  {latError && <p className="create-room-error">{t("Latitude: {error}", { error: latError })}</p>}
+                  {lonError && <p className="create-room-error">{t("Longitude: {error}", { error: lonError })}</p>}
+                  <div className="label-input create-room-flag">
+                    <label htmlFor="create-room-flag">{t("Country")}</label>
+                    <span className={`flagico f-${flag}`} title={flagName} />
+                    <select id="create-room-flag" value={flag} onChange={(e) => setFlag(e.target.value)}>
+                      {!flagName && <option value={flag}>{flag || "-"}</option>}
+                      {countries.map((country) => <option key={country.abbr} value={country.abbr}>{country.name}</option>)}
+                    </select>
+                  </div>
+                </>
+              )}
+              <Toggle
+                title={t("Show in room list")}
+                value={showInRoomList}
+                defaultValue={true}
+                onChange={setShowInRoomList}
+              />
+            </fieldset>
+
+            <Toggle
+              title={t("Script mode")}
+              value={scriptMode}
+              defaultValue={scriptMode}
+              onChange={(on) => changeMode(on ? "script" : "form")}
+            />
             {scriptMode && (
               <p className="create-room-note">
                 <i className="icon-attention" />
-                {t("Script mode: the room is created with the script's HBInit settings, the ones below are ignored.")}
+                {t("Script mode: the room is created with the script's HBInit settings, the ones above are ignored.")}
               </p>
             )}
-
-            <fieldset className="create-room-fields" disabled={scriptMode}>
-              <div className="create-room-section">
-                <h2>{t("Room")}</h2>
-                <div className="label-input">
-                  <label htmlFor="create-room-name">{t("Room name:")}</label>
-                  <input
-                    id="create-room-name"
-                    value={name}
-                    maxLength={ROOM_NAME_MAX_LENGTH}
-                    placeholder={defaultRoomName(player.name)}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="create-room-section">
-                <h2>{t("Access")}</h2>
-                <div className="label-input">
-                  <label htmlFor="create-room-password">{t("Password:")}</label>
-                  <input
-                    id="create-room-password"
-                    value={password}
-                    placeholder={t("None")}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
-                <Toggle
-                  title={t("Show in room list")}
-                  value={showInRoomList}
-                  defaultValue={true}
-                  onChange={setShowInRoomList}
-                />
-              </div>
-
-              <div className="create-room-section">
-                <h2>{t("Players")}</h2>
-                <div className="label-input">
-                  <label htmlFor="create-room-max">{t("Max players:")}</label>
-                  <select id="create-room-max" value={maxPl} onChange={(e) => setMaxPl(Number(e.target.value))}>
-                    {PLAYER_COUNTS.map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div className="create-room-section">
-                <h2>{t("Location")}</h2>
-                <div className="create-room-choice">
-                  <button type="button" className={geoMode === "auto" ? "active" : ""} onClick={() => setGeoMode("auto")}>{t("Automatic")}</button>
-                  <button type="button" className={geoMode === "custom" ? "active" : ""} onClick={chooseCustomGeo}>{t("Custom")}</button>
-                </div>
-                {geoMode === "auto" ? (
-                  <p className="create-room-hint create-room-auto-geo">
-                    {player.geo ? (
-                      <>
-                        <span className={`flagico f-${player.geo.flag}`} />
-                        {t("Where you are: {lat}, {lon}", { lat: formatCoordinate(player.geo.lat), lon: formatCoordinate(player.geo.lon) })}
-                      </>
-                    ) : t("Where you are, as Haxball locates you.")}
-                  </p>
-                ) : (
-                  <>
-                    <div className="create-room-geo">
-                      <div className={`label-input${latError ? " invalid" : ""}`}>
-                        <label htmlFor="create-room-lat">{t("Latitude")}</label>
-                        <input id="create-room-lat" inputMode="decimal" value={latText} placeholder="-34.6" onChange={(e) => setLatText(e.target.value)} />
-                      </div>
-                      <div className={`label-input${lonError ? " invalid" : ""}`}>
-                        <label htmlFor="create-room-lon">{t("Longitude")}</label>
-                        <input id="create-room-lon" inputMode="decimal" value={lonText} placeholder="-58.4" onChange={(e) => setLonText(e.target.value)} />
-                      </div>
-                      <button type="button" className="create-room-map-btn" onClick={openMap}>
-                        <GlobeIcon />
-                        <span className="tooltip">{t("Pick on the map")}</span>
-                      </button>
-                    </div>
-                    {latError && <p className="create-room-error">{t("Latitude: {error}", { error: latError })}</p>}
-                    {lonError && <p className="create-room-error">{t("Longitude: {error}", { error: lonError })}</p>}
-                    <div className="label-input create-room-flag">
-                      <label htmlFor="create-room-flag">{t("Country")}</label>
-                      <span className={`flagico f-${flag}`} title={flagName} />
-                      <select id="create-room-flag" value={flag} onChange={(e) => setFlag(e.target.value)}>
-                        {!flagName && <option value={flag}>{flag || "-"}</option>}
-                        {countries.map((country) => <option key={country.abbr} value={country.abbr}>{country.name}</option>)}
-                      </select>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="create-room-section">
-                <h2>{t("Token")}</h2>
-                <div className="label-input">
-                  <label htmlFor="create-room-token">
-                    {t("Token:")} <a href="https://www.haxball.com/headlesstoken" onClick={openExternal('https://www.haxball.com/headlesstoken')}>{t("get")}</a>
-                  </label>
-                  <input id="create-room-token" value={token} placeholder={t("Optional")} onChange={(e) => setToken(e.target.value)} />
-                </div>
-                <p className="create-room-hint">{t("Without a token, Haxball's captcha opens when you create the room.")}</p>
-              </div>
-            </fieldset>
-
             {scriptMode && scriptError && <p className="create-room-error">{t("The room was not created: fix the script first.")}</p>}
             {scriptMode && scriptTooLarge && (
               <p className="create-room-error">{t("The script is too large: it can be up to {max} KB.", { max: Math.round(MAX_SCRIPT_BYTES / 1024) })}</p>

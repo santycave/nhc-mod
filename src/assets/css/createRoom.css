@@ -48,21 +48,6 @@
     pointer-events: none
 }
 
-.create-room-dialog .create-room-section {
-    display: flex;
-    flex-direction: column;
-    gap: 6px
-}
-
-.create-room-dialog h2 {
-    margin: 6px 0 0;
-    font-size: 12px;
-    font-weight: bold;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    opacity: .6
-}
-
 .create-room-dialog .label-input>label {
     flex: 0 0 120px
 }
@@ -109,7 +94,7 @@
     color: var(--text-admin)
 }
 
-/* Two buttons where one is chosen (Form / Script, Automatic / Custom), like the settings tabs */
+/* Two buttons where one is chosen (Automatic / Custom), like the settings tabs */
 .create-room-dialog .create-room-choice {
     display: flex;
     gap: 2px
