@@ -22,11 +22,13 @@ class GameKeysHandler {
         // Keys held on the on-screen controls; sent together with the keyboard's.
         this.touchBits = 0;
         this.sentState = this.keyState;
-        this.queueKeyState = (nextKeyState) => {
+        // isInput: the player moved or kicked, so the input lag meter times this change.
+        this.queueKeyState = (nextKeyState, isInput = true) => {
             this.keyState = nextKeyState;
             const state = nextKeyState | this.touchBits;
             if (state === this.sentState && !this.room._hasPendingKeyState) return;
             this.sentState = state;
+            if (isInput) this.room._lastInputTime = performance.now();
             this.room._queuePendingKeyState?.(state);
         };
         this.setTouchBits = (bits) => {
@@ -57,7 +59,8 @@ class GameKeysHandler {
 
         this.reset = () => {
             if (this.keyState === 0) return;
-            this.queueKeyState(0);
+            // Releasing everything on focus loss is not something the player pressed.
+            this.queueKeyState(0, false);
         };
         this.keyValue = keyValue;
     }
@@ -143,7 +146,6 @@ export default function setGameInputs(room, roomView, chatApi, keys, canvas, cha
 
     const handleKeyDown = (e) => {
         if (e.repeat) return;
-        room._lastInputTime = performance.now();
         // No key binding acts while writing in a text field. The chat input has its own rules
         // below (Tab, Enter and Escape leave it). e.target too: a field may blur itself on Enter.
         if ([e.target, document.activeElement].some((el) => el !== chatInput && isTextField(el))) return;
@@ -179,19 +181,16 @@ export default function setGameInputs(room, roomView, chatApi, keys, canvas, cha
     };
 
     const handleKeyUp = (e) => {
-        room._lastInputTime = performance.now();
         gameKeysHandler.releaseKey(e.code);
     };
 
     const handleMouseDown = (e) => {
-        room._lastInputTime = performance.now();
         // Nor do mouse bindings, on a text field or while writing in one.
         if (isTextField(e.target) || isTextField(document.activeElement)) return;
         gameKeysHandler.pressKey(`Mouse${e.button}`);
     };
 
     const handleMouseUp = (e) => {
-        room._lastInputTime = performance.now();
         gameKeysHandler.releaseKey(`Mouse${e.button}`);
     };
 

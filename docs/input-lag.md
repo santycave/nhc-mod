@@ -13,9 +13,10 @@ four parts:
    the monitor's next refresh (up to one refresh: 4.2 ms at 240 Hz, 6.9 ms at 144 Hz), then the
    panel's own response time.
 
-The **Input lag** line of the in-game stats box covers part 2 and the drawing of part 3: from the
-key (or mouse button) event to the client having drawn the frame that includes it, averaged over
-the last 10 inputs. Presenting that frame and part 4 come after it. Parts 1 to 3 can be measured
+The **Input lag** line of the in-game stats box covers part 2 and the drawing of part 3: from a
+movement or kick input (keyboard, mouse button or touch controls) to the client having drawn the
+frame that includes it, averaged over the last 10 inputs. Other keys and clicks (chat, menus,
+zoom) are not counted. Presenting that frame and part 4 come after it. Parts 1 to 3 can be measured
 inside the app; part 4 needs a tool that watches the screen.
 
 ## Parts 1-3: `/bench` with a Chromium trace
