@@ -1,5 +1,6 @@
 // Portuguese UI texts, keyed by the English text (see index.js).
 export default {
+  "Maximum zoom": "Zoom máximo",
   "\"View\" button: first view": "Botão \"Visão\": primeira visão",
   "\"View\" button: second view": "Botão \"Visão\": segunda visão",
   "\"{file}\" is not a valid .hbr2 replay ({error}).": "\"{file}\" não é um replay .hbr2 válido ({error}).",

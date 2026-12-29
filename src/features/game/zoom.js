@@ -11,6 +11,21 @@ export const ZOOM_LEVELS = {
 
 const MIN_ZOOM = ZOOM_LEVELS[1];
 const MAX_ZOOM = ZOOM_LEVELS[7];
+// Lowest value the wheel can store; the renderer already stops zooming out once the field fits.
+const MIN_STORED_ZOOM = 0.1;
+
+// The zoom limit the player can choose (Settings > Game view).
+export const DEFAULT_MAX_ZOOM = MAX_ZOOM;
+export const MAX_ZOOM_SETTING = { min: MIN_ZOOM, max: 10, step: 0.25 };
+
+// Keeps any zoom (wheel, keys or a saved profile) within a usable range. maxZoom: the player's limit.
+export function clampZoom(zoom, maxZoom = DEFAULT_MAX_ZOOM) {
+  const limit = Number.isFinite(maxZoom)
+    ? Math.min(MAX_ZOOM_SETTING.max, Math.max(MAX_ZOOM_SETTING.min, maxZoom))
+    : DEFAULT_MAX_ZOOM;
+  if (!Number.isFinite(zoom)) return MIN_ZOOM;
+  return Math.min(limit, Math.max(MIN_STORED_ZOOM, zoom));
+}
 
 // The level (1-7) whose zoom is closest to `zoom`.
 export function nearestZoomLevel(zoom) {

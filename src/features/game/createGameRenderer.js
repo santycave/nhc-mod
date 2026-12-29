@@ -10,7 +10,7 @@ import { effectiveFpsLimit } from "../../utils/refreshRate.js";
 import { currentMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
 
 // Player renderer settings copied onto every new renderer (rooms and replays).
-const RENDERER_OPTIONS = ["webGPU", "discLineWidth", "generalLineWidth", "resolutionScale", "showTeamColors", "showAvatars", "showChatIndicators", "showFPS", "showInputLag", "showNetGraph", "showPacketLoss", "displayMode", "resolution", "playerAvatarTexturePath"];
+const RENDERER_OPTIONS = ["webGPU", "discLineWidth", "generalLineWidth", "resolutionScale", "showTeamColors", "showAvatars", "showChatIndicators", "showFPS", "showInputLag", "showNetGraph", "showPacketLoss", "maxZoom", "displayMode", "resolution", "playerAvatarTexturePath"];
 
 // Builds the default renderer with the player's settings and zoom applied.
 // It is not initialized: hand it to room.setRenderer(), or set .room and call initialize().

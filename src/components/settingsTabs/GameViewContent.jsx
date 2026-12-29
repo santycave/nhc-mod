@@ -1,6 +1,8 @@
 import { useState } from "react";
 import Toggle from "../Toggle";
 import NumericInput from "../NumericInput";
+import SliderOption from "../SliderOption";
+import { MAX_ZOOM_SETTING } from "../../features/game/zoom.js";
 import playerDefaultValues from "../../hooks/PlayerDataDefaultValues";
 import HudLayoutEditor, { StatsToggles, BarPartToggles } from "../../features/game/components/HudLayoutEditor.jsx";
 import { hudToggles, resolveHudLayout, savedHudLayout, updateSavedHudElement } from "../../features/game/hudLayout.js";
@@ -66,6 +68,16 @@ export default function GameViewContent({ player, setPlayerField, roomRef }) {
         value={renderer.generalLineWidth}
         defaultValue={defaults.generalLineWidth}
         onChange={(value) => rendererChanged("generalLineWidth", value)}
+      />
+
+      <SliderOption
+        title={t("Maximum zoom")}
+        min={MAX_ZOOM_SETTING.min}
+        max={MAX_ZOOM_SETTING.max}
+        step={MAX_ZOOM_SETTING.step}
+        value={renderer.maxZoom}
+        defaultValue={defaults.maxZoom}
+        onChange={(value) => rendererChanged("maxZoom", value)}
       />
 
       <FieldBackgroundSelector player={player} setPlayerField={setPlayerField} roomRef={roomRef} />

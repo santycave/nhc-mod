@@ -73,6 +73,8 @@ export default {
       // Size of the desktop window in windowed mode; "native" = maximized.
       windowResolution: 'native',
       zoomCoeff: 1.0,
+      // Highest zoom the wheel, the keys or a saved profile can reach (see features/game/zoom.js).
+      maxZoom: 2.5,
       // Draw a frame as soon as a game key is pressed, without waiting for the FPS limit.
       immediateRender: true,
       extrapolationCache: true,

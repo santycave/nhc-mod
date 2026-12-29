@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nearestZoomLevel, nextViewLevel, pinchZoom, ZOOM_LEVELS } from '../src/features/game/zoom.js';
+import { clampZoom, nearestZoomLevel, nextViewLevel, pinchZoom, ZOOM_LEVELS } from '../src/features/game/zoom.js';
 
 test('a zoom value maps to the closest 1-7 level', () => {
   assert.equal(nearestZoomLevel(1), 1);
@@ -20,4 +20,19 @@ test('the view button goes to the first view, or to the second one when already 
   assert.equal(nextViewLevel(ZOOM_LEVELS[1], 1, 3), 3);
   assert.equal(nextViewLevel(ZOOM_LEVELS[3], 1, 3), 1);
   assert.equal(nextViewLevel(ZOOM_LEVELS[5], 1, 3), 1);
+});
+
+test('any stored or scrolled zoom stays within a usable range', () => {
+  assert.equal(clampZoom(3150333.17), ZOOM_LEVELS[7]);
+  assert.equal(clampZoom(1.5), 1.5);
+  assert.equal(clampZoom(0), 0.1);
+  assert.equal(clampZoom(NaN), ZOOM_LEVELS[1]);
+  assert.equal(clampZoom(undefined), ZOOM_LEVELS[1]);
+});
+
+test('the player can raise or lower the zoom limit', () => {
+  assert.equal(clampZoom(8, 5), 5);
+  assert.equal(clampZoom(2, 1.5), 1.5);
+  assert.equal(clampZoom(3150333.17, 1000), 10);
+  assert.equal(clampZoom(8, undefined), ZOOM_LEVELS[7]);
 });

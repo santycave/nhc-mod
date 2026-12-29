@@ -1,5 +1,6 @@
 // Turkish UI texts, keyed by the English text (see index.js).
 export default {
+  "Maximum zoom": "En fazla yakınlaştırma",
   "\"View\" button: first view": "\"Görünüm\" butonu: birinci görünüm",
   "\"View\" button: second view": "\"Görünüm\" butonu: ikinci görünüm",
   "\"{file}\" is not a valid .hbr2 replay ({error}).": "\"{file}\" geçerli bir .hbr2 tekrarı değil ({error}).",

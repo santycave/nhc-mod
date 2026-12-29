@@ -1,6 +1,7 @@
 import { STATS_TOGGLES, defaultHudLayout, hudChatPadding } from "./hudLayout.js";
 import { createFpsCounter, createInputLagMeter } from "./statsBox.js";
 import { createStatsView } from "./statsView.js";
+import { clampZoom, DEFAULT_MAX_ZOOM, MAX_ZOOM_SETTING } from "./zoom.js";
 import { watchGameRenderer } from "../debug/rendererWatch.js";
 
 export default function(API, params){
@@ -47,6 +48,14 @@ export default function(API, params){
   });
 
   
+  this.defineVariable({
+    name: "maxZoom",
+    description: "Highest zoom allowed",
+    type: VariableType.Number,
+    value: DEFAULT_MAX_ZOOM,
+    range: MAX_ZOOM_SETTING
+  });
+
   this.defineVariable({
     name: "wheelZoomCoeff",
     description: "Defines how fast you zoom in/out with mouse wheel", 
@@ -2339,6 +2348,12 @@ export default function(API, params){
       case "showPacketLoss":
         applyHudVisibility();
         break;
+      case "maxZoom": {
+        // Lowering the limit pulls the camera back right away.
+        const screen = rendererObj ? rendererObj.screen : params.canvas;
+        thisRenderer.setZoom(screen.width / 2, screen.height / 2, scale);
+        break;
+      }
       case "resolutionScale":
         if (rendererObj) {
             rendererObj.resolution = window.devicePixelRatio * newValue;
@@ -2386,23 +2401,11 @@ export default function(API, params){
   };
 
   this.zoomIn = function(pixelCoordX, pixelCoordY, zoomCoeff){
-    var k = (1-1/zoomCoeff)/scale;
-    origin.x += k*(pixelCoordX - (rendererObj ? rendererObj.screen.width/2 : params.canvas.width/2));
-    origin.y += k*(pixelCoordY - (rendererObj ? rendererObj.screen.height/2 : params.canvas.height/2));
-    scale *= zoomCoeff;
-    thisRenderer.zoomCoeff = scale;
-    stage2.scale.set(scale, scale);
-    return scale;
+    return thisRenderer.setZoom(pixelCoordX, pixelCoordY, scale * zoomCoeff);
   };
 
   this.zoomOut = function(pixelCoordX, pixelCoordY, zoomCoeff){
-    var k = (1-zoomCoeff)/scale;
-    origin.x += k*(pixelCoordX - (rendererObj ? rendererObj.screen.width/2 : params.canvas.width/2));
-    origin.y += k*(pixelCoordY - (rendererObj ? rendererObj.screen.height/2 : params.canvas.height/2));
-    scale /= zoomCoeff;
-    thisRenderer.zoomCoeff = scale;
-    stage2.scale.set(scale, scale);
-    return scale;
+    return thisRenderer.setZoom(pixelCoordX, pixelCoordY, scale / zoomCoeff);
   };
 
   this.onWheel = function(event){
@@ -2413,6 +2416,7 @@ export default function(API, params){
   };
 
   this.setZoom = function(pixelCoordX, pixelCoordY, targetZoom) {
+      targetZoom = clampZoom(targetZoom, thisRenderer.maxZoom);
       var k = (1 - scale / targetZoom) / scale;
 
       origin.x += k * (pixelCoordX - (rendererObj ? rendererObj.screen.width / 2 : params.canvas.width / 2));
@@ -2434,19 +2438,12 @@ export default function(API, params){
   this.onKeyDown = function(e){
     switch(e.keyCode){
       case 107:{ // Numpad '+' key
-        thisRenderer.zoomCoeff += 0.1;
-        scale += 0.1;
+        thisRenderer.zoomCoeff = scale = clampZoom(scale + 0.1, thisRenderer.maxZoom);
         _regenerateNecessaryObjects();
         break;
       }
       case 109:{ // Numpad '-' key
-        thisRenderer.zoomCoeff -= 0.1;
-        if (thisRenderer.zoomCoeff<=0){
-          thisRenderer.zoomCoeff = 0.01;
-          scale = 0.01;
-        }
-        else
-          scale -= 0.1;
+        thisRenderer.zoomCoeff = scale = clampZoom(scale - 0.1, thisRenderer.maxZoom);
         _regenerateNecessaryObjects();
         break;
       }
@@ -2473,7 +2470,7 @@ export default function(API, params){
   // snapshot support
 
   this.takeSnapshot = function(){
-    var { webGPU, extrapolation, zoomCoeff, wheelZoomCoeff, showTeamColors, showAvatars, showPlayerIds, resolutionScale, followPlayerId, restrictCameraOrigin, followMode, showChatIndicators, showFPS, showNetGraph, drawBackground, squarePlayers, currentPlayerDistinction, showInvisibleSegments, showVertices, generalLineWidth, discLineWidth, displayMode, resolution } = thisRenderer;
+    var { webGPU, extrapolation, zoomCoeff, maxZoom, wheelZoomCoeff, showTeamColors, showAvatars, showPlayerIds, resolutionScale, followPlayerId, restrictCameraOrigin, followMode, showChatIndicators, showFPS, showNetGraph, drawBackground, squarePlayers, currentPlayerDistinction, showInvisibleSegments, showVertices, generalLineWidth, discLineWidth, displayMode, resolution } = thisRenderer;
     return {
       webGPU, 
       extrapolation, 
@@ -2481,6 +2478,7 @@ export default function(API, params){
       showAvatars, 
       showPlayerIds, 
       zoomCoeff, 
+      maxZoom, 
       wheelZoomCoeff, 
       resolutionScale, 
       showChatIndicators, 
@@ -2514,7 +2512,7 @@ export default function(API, params){
   };
 
   this.useSnapshot = function(snapshot){
-    var { webGPU, extrapolation, zoomCoeff, wheelZoomCoeff, showTeamColors, showAvatars, showPlayerIds, resolutionScale, followPlayerId, restrictCameraOrigin, followMode, showChatIndicators, showFPS, showNetGraph, drawBackground, squarePlayers, currentPlayerDistinction, showInvisibleSegments, showVertices, generalLineWidth, discLineWidth, displayMode, resolution } = snapshot;
+    var { webGPU, extrapolation, zoomCoeff, maxZoom, wheelZoomCoeff, showTeamColors, showAvatars, showPlayerIds, resolutionScale, followPlayerId, restrictCameraOrigin, followMode, showChatIndicators, showFPS, showNetGraph, drawBackground, squarePlayers, currentPlayerDistinction, showInvisibleSegments, showVertices, generalLineWidth, discLineWidth, displayMode, resolution } = snapshot;
     Object.assign(thisRenderer, {
       webGPU, 
       extrapolation, 
@@ -2522,6 +2520,7 @@ export default function(API, params){
       showAvatars, 
       showPlayerIds, 
       zoomCoeff, 
+      maxZoom, 
       wheelZoomCoeff, 
       resolutionScale, 
       showChatIndicators, 
