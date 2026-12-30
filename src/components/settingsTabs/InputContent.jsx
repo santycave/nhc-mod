@@ -2,10 +2,13 @@ import { useCallback } from "react";
 import { useEffect } from "react";
 import { useState } from "react";
 import SelectOption from "../SelectOption";
+import Toggle from "../Toggle";
 import SliderOption from "../SliderOption";
 import TouchLayoutEditor from "../../features/game/components/TouchLayoutEditor.jsx";
 import playerDefaultValues from "../../hooks/PlayerDataDefaultValues";
 import { wantsTouchControls } from "../../platform/index.js";
+import { groupChanger } from "./settingChanges.js";
+import { useSetting } from "../../hooks/useSetting.js";
 import { t, useT } from "../../i18n/index.js";
 
 const MOUSE_BUTTON_NAMES = {
@@ -38,8 +41,10 @@ const formatKeyLabel = (key) => {
 
 export default function InputContent({ player, setPlayerField }) {
   useT();
-  const [keys, setKeys] = useState(player.keys);
+  const [keys, setKeys] = useSetting("keys");
   const [waitingForKey, setWaitingForKey] = useState(null);
+  const chatChanged = groupChanger(player, setPlayerField, "chat");
+  const cursorChanged = groupChanger(player, setPlayerField, "cursor");
   const [editingLayout, setEditingLayout] = useState(false);
 
   const bindKey = useCallback((newKey) => {
@@ -48,11 +53,10 @@ export default function InputContent({ player, setPlayerField }) {
       if (!updatedKeys[waitingForKey].includes(newKey)) {
         updatedKeys[waitingForKey] = [...updatedKeys[waitingForKey], newKey];
       }
-      setPlayerField("keys", updatedKeys);
       return updatedKeys;
     });
     setWaitingForKey(null);
-  }, [setPlayerField, waitingForKey]);
+  }, [setKeys, waitingForKey]);
   
   const handleKeyDown = useCallback((event) => {
     if (!waitingForKey) return;
@@ -76,7 +80,6 @@ export default function InputContent({ player, setPlayerField }) {
     setKeys((prevKeys) => {
       const updatedKeys = { ...prevKeys };
       updatedKeys[action] = updatedKeys[action].filter((k) => k !== key);
-      setPlayerField("keys", updatedKeys);
       return updatedKeys;
     });
   };
@@ -146,6 +149,21 @@ export default function InputContent({ player, setPlayerField }) {
                 onChange={(value) => setPlayerField("touch", { ...player.touch, [field]: Number(value) })}
             />
         ))}
+        <div className="settings-group-title">{t("Mouse and cursor")}</div>
+        <Toggle
+            title={t("Auto-hide interface and request pointer lock")}
+            help={t("The game interface reappears when you move or press a key, then hides again after a short pause. The client also requests pointer lock while you play.")}
+            value={player.chat.alwaysHide}
+            defaultValue={playerDefaultValues.chat.alwaysHide}
+            onChange={(value) => chatChanged("alwaysHide", value)}
+        />
+        <Toggle
+            title={t("Never hide cursor")}
+            value={player.cursor.neverHide}
+            defaultValue={playerDefaultValues.cursor.neverHide}
+            onChange={(value) => cursorChanged("neverHide", value)}
+        />
+        <div className="settings-group-title">{t("Key bindings")}</div>
         {Object.keys(keys).map((action) => (
             <div key={action} className="inputrow">
                 <div>

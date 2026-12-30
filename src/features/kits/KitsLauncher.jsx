@@ -4,7 +4,7 @@ import Popup from "../../components/Popup.jsx";
 import { t, useT } from "../../i18n/index.js";
 import KitManagerPopup from "./KitManagerPopup.jsx";
 
-// Settings > Misc: opens the kits manager, also outside rooms (to manage the saved kits).
+// Settings > Player > Kits: opens the manager, also outside rooms (to manage saved kits).
 // room: the current room, if any. The manager opens over the whole window, not inside the
 // settings dialog.
 export default function KitsLauncher({ room = null }) {

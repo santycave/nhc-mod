@@ -1,34 +1,19 @@
-import { useState } from "react";
 import Toggle from "../Toggle";
 import NumericInput from "../NumericInput";
 import SliderOption from "../SliderOption";
 import { MAX_ZOOM_SETTING } from "../../features/game/zoom.js";
 import playerDefaultValues from "../../hooks/PlayerDataDefaultValues";
-import HudLayoutEditor, { StatsToggles, BarPartToggles } from "../../features/game/components/HudLayoutEditor.jsx";
-import { hudToggles, resolveHudLayout, savedHudLayout, updateSavedHudElement } from "../../features/game/hudLayout.js";
 import FieldBackgroundSelector from "./VideoComponents/FieldBackgroundSelector.jsx";
 import { groupChanger } from "./settingChanges.js";
 import { t, useT } from "../../i18n/index.js";
 
 const defaults = playerDefaultValues.renderer;
 
-// Settings > Game view: how the field and the players are drawn, and the HUD over the game.
+// Settings > Field & players: how the field, players and their lines are drawn.
 export default function GameViewContent({ player, setPlayerField, roomRef }) {
   useT();
   const renderer = player.renderer;
   const rendererChanged = groupChanger(player, setPlayerField, "renderer", roomRef);
-
-  // HUD: the parts of the scoreboard are shown or hidden in player.hud; the lines of the stats box
-  // (ping and network graph, FPS, input lag, packet loss) by their renderer toggles (see hudLayout.js).
-  const [editingHud, setEditingHud] = useState(false);
-  const hudLayout = resolveHudLayout(player.hud, renderer);
-  const hudVisibleChanged = (id, value) => setPlayerField("hud", updateSavedHudElement(player.hud, id, { visible: value }));
-  const saveHud = (layout) => {
-    const toggles = hudToggles(layout);
-    setPlayerField("hud", savedHudLayout(layout));
-    setPlayerField("renderer", { ...renderer, ...toggles });
-    if (roomRef?.renderer) Object.assign(roomRef.renderer, toggles);
-  };
 
   return (
     <div className="section selected">
@@ -82,23 +67,6 @@ export default function GameViewContent({ player, setPlayerField, roomRef }) {
 
       <FieldBackgroundSelector player={player} setPlayerField={setPlayerField} roomRef={roomRef} />
 
-      <div className="settings-group-title">{t("HUD")}</div>
-      <div className="option-row">
-        <div style={{ flex: 1 }}>{t("Position, size and opacity of each element")}</div>
-        <button type="button" onClick={() => setEditingHud(true)}>{t("Edit HUD")}</button>
-      </div>
-      <BarPartToggles layout={hudLayout} onChange={hudVisibleChanged} />
-      <StatsToggles values={renderer} onChange={rendererChanged} />
-      {editingHud && (
-        <HudLayoutEditor
-          hud={player.hud}
-          renderer={renderer}
-          chat={player.chat}
-          room={roomRef}
-          onSave={saveHud}
-          onClose={() => setEditingHud(false)}
-        />
-      )}
     </div>
   );
 }

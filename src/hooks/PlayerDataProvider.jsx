@@ -8,6 +8,7 @@ import { emit } from "../features/plugins/clientPlugins.js";
 import { t } from "../i18n/index.js";
 import { migrateResolutionSettings } from "../utils/resolutions.js";
 import { upgradeSettings } from "./settingsMigration.js";
+import { setAtPath } from "./settingsPath.js";
 
 // Settings saved by an older version (this profile's or another one's), brought up to date: new
 // defaults once (settingsMigration.js), and old window/renderer resolutions.
@@ -40,6 +41,9 @@ export default function PlayerDataProvider({ children }) {
   const setPlayerField = useCallback((field, value) => {
     setPlayer((prev) => ({ ...prev, [field]: value }));
   }, [setPlayer]);
+  const setPlayerPath = useCallback((path, value) => {
+    setPlayer((prev) => setAtPath(prev, path, value));
+  }, [setPlayer]);
 
   // Replaces all the settings (another profile's). Everything derived from them follows: language
   // (App), theme (ThemeInitializer), window mode (useWindowSettings), addons (ClientPluginsHost).
@@ -60,7 +64,7 @@ export default function PlayerDataProvider({ children }) {
   const avatar = avatarOf(player);
   const lastAvatarRef = useRef(avatar);
   // Set when another profile brought another avatar: client plugins are told once it is in place
-  // (Settings → Misc tells them about the avatars picked there).
+  // (Settings → Profile tells them about the avatars picked there).
   const profileAvatarRef = useRef(false);
   useEffect(() => {
     if (lastAvatarRef.current === avatar) return;
@@ -131,8 +135,8 @@ export default function PlayerDataProvider({ children }) {
   }, [store, setPlayer, setPlayerField, deleteUnusedAvatars]);
 
   const contextValue = useMemo(
-    () => ({ player, setPlayerField, replacePlayer, profiles, profileActions }),
-    [player, setPlayerField, replacePlayer, profiles, profileActions]
+    () => ({ player, setPlayerField, setPlayerPath, replacePlayer, profiles, profileActions }),
+    [player, setPlayerField, setPlayerPath, replacePlayer, profiles, profileActions]
   );
 
   return (

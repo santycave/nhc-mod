@@ -3,10 +3,12 @@ import { usePlayerData } from "../hooks/usePlayerData.jsx";
 import SoundContent from "./settingsTabs/SoundContent.jsx";
 import DisplayContent from "./settingsTabs/DisplayContent.jsx";
 import GameViewContent from "./settingsTabs/GameViewContent.jsx";
-import InterfaceContent from "./settingsTabs/InterfaceContent.jsx";
 import InputContent from "./settingsTabs/InputContent.jsx";
 import ClipsContent from "./settingsTabs/ClipsContent.jsx";
-import MiscContent from "./settingsTabs/MiscContent.jsx";
+import AccountContent from "./settingsTabs/AccountContent.jsx";
+import GeneralContent from "./settingsTabs/GeneralContent.jsx";
+import KitsContent from "./settingsTabs/KitsContent.jsx";
+import HudChatContent from "./settingsTabs/HudChatContent.jsx";
 import ThemeContent from "./settingsTabs/ThemeContent.jsx";
 import PluginsContent from "./settingsTabs/PluginsContent.jsx";
 import DiscordContent from "./settingsTabs/DiscordContent.jsx";
@@ -20,25 +22,27 @@ import "../assets/css/settings.css";
 // label/hint: functions, so they are translated into the language in use when shown.
 const GROUPS = [
   { id: "player", label: () => t("Player"), sections: [
-    { id: "account", label: () => t("Account"), hint: () => t("Profile, auth, flag, language, avatar and kits") },
+    { id: "account", label: () => t("Profile"), hint: () => t("Profile, auth, country and avatar") },
+    { id: "kits", label: () => t("Kits"), hint: () => t("Manage your saved team kits") },
   ] },
   { id: "game", label: () => t("Game"), sections: [
-    { id: "display", label: () => t("Display"), hint: () => t("Window, resolutions and performance") },
-    { id: "gameView", label: () => t("Game view"), hint: () => t("Field, players, lines and HUD") },
-    { id: "interface", label: () => t("Chat & interface"), hint: () => t("Chat size and when the chat and cursor hide") },
+    { id: "display", label: () => t("Video"), hint: () => t("Window, resolution and performance") },
+    { id: "gameView", label: () => t("Field & players"), hint: () => t("Field, players, backgrounds and lines") },
+    { id: "hudChat", label: () => t("HUD & chat"), hint: () => t("HUD layout, stats and chat display") },
     { id: "sound", label: () => t("Sound"), hint: () => t("Volume of each sound and your own sound files") },
-    { id: "controls", label: () => t("Controls"), hint: () => t("Keys and on-screen controls") },
+    { id: "controls", label: () => t("Controls"), hint: () => t("Key bindings, touch controls and cursor behavior") },
     { id: "clips", label: () => t("Clips"), hint: () => t("Save the last seconds of the game as a replay") },
   ] },
   { id: "client", label: () => t("Client"), sections: [
+    { id: "general", label: () => t("General"), hint: () => t("Language and general client preferences") },
     { id: "appearance", label: () => t("Appearance"), hint: () => t("Theme, background and custom CSS") },
     { id: "plugins", label: () => t("Plugins"), hint: () => t("Installed plugins and the catalog") },
     { id: "discord", label: () => t("Discord"), hint: () => t("What your Discord profile shows while you play") },
-    { id: "debug", label: () => t("Debug"), hint: () => t("Logs, crash reports and debug mode") },
+    { id: "debug", label: () => t("Advanced"), hint: () => t("Logs, crash reports and advanced diagnostics") },
   ] },
 ];
 const SECTIONS = GROUPS.flatMap((group) => group.sections);
-const OLD_TAB_NAMES = { video: "display", input: "controls", misc: "account", theme: "appearance" };
+const OLD_TAB_NAMES = { video: "display", input: "controls", misc: "account", theme: "appearance", interface: "hudChat" };
 
 // The section shown last: the settings open there again while the app runs.
 let lastSection = "account";
@@ -121,10 +125,12 @@ function SettingsPopup({onClose, setCloseGuard, roomRef, initialSection /*Player
   const renderContent = () => {
     const props = { player, setPlayerField: setPlayerFieldCb, roomRef };
     switch (activeTab) {
-      case "account": return <MiscContent {...props} />;
+      case "account": return <AccountContent {...props} />;
+      case "kits": return <KitsContent {...props} />;
+      case "general": return <GeneralContent {...props} />;
       case "display": return <DisplayContent {...props} />;
       case "gameView": return <GameViewContent {...props} />;
-      case "interface": return <InterfaceContent {...props} />;
+      case "hudChat": return <HudChatContent {...props} />;
       case "sound": return <SoundContent {...props} />;
       case "controls": return <InputContent {...props} />;
       case "clips": return <ClipsContent {...props} />;

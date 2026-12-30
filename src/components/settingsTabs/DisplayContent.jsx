@@ -6,8 +6,8 @@ import SelectOption from "../SelectOption";
 import ResolutionSelect from "./VideoComponents/ResolutionSelect.jsx";
 import playerDefaultValues from "../../hooks/PlayerDataDefaultValues";
 import { getSupportedResolutions } from "../../utils/screenResolution";
-import { NATIVE, normalizeDisplayMode, resolutionChoices } from "../../utils/resolutions.js";
-import { groupChanger } from "./settingChanges.js";
+import { normalizeDisplayMode, resolutionChoices } from "../../utils/resolutions.js";
+import { useSetting } from "../../hooks/useSetting.js";
 import { useMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
 import { t, useT } from "../../i18n/index.js";
 
@@ -53,12 +53,23 @@ function useResolutionLists() {
   return lists;
 }
 
-// Settings > Display: the window, the resolution the game is drawn at, and performance.
-export default function DisplayContent({ player, setPlayerField, roomRef }) {
+// Settings > Video: the window, game resolution and performance.
+export default function DisplayContent({ roomRef }) {
   useT();
-  const renderer = player.renderer;
   const monitor = useMonitorRefreshRate();
-  const rendererChanged = groupChanger(player, setPlayerField, "renderer", roomRef);
+  const [displayModeSetting, setDisplayMode] = useSetting("renderer.displayMode");
+  const [windowResolution, setWindowResolution] = useSetting("renderer.windowResolution");
+  const [rendererResolutionSetting, setRendererResolution] = useSetting("renderer.resolution");
+  const [resolutionScale, setResolutionScale] = useSetting("renderer.resolutionScale");
+  const [fpsLimit, setFpsLimit] = useSetting("renderer.fpsLimit");
+  const [targetFPS, setTargetFPS] = useSetting("renderer.targetFPS");
+  const [webGPU, setWebGPU] = useSetting("renderer.webGPU");
+  const [immediateRender, setImmediateRender] = useSetting("renderer.immediateRender");
+  const [extrapolationCache, setExtrapolationCache] = useSetting("renderer.extrapolationCache");
+  const updateRenderer = (field, setter, value) => {
+    setter(value);
+    if (roomRef?.renderer && field in roomRef.renderer) roomRef.renderer[field] = value;
+  };
   const [notice, setNotice] = useState(null);
   const noticeTimerRef = useRef(null);
   const lists = useResolutionLists();
@@ -80,9 +91,9 @@ export default function DisplayContent({ player, setPlayerField, roomRef }) {
 
   // The window only exists on desktop: elsewhere the game is always the whole screen.
   const isDesktopWindow = typeof window.nw !== "undefined";
-  const displayMode = normalizeDisplayMode(renderer.displayMode);
-  const windowResolution = renderer.windowResolution ?? NATIVE;
-  const rendererResolution = renderer.resolution || NATIVE;
+  const displayMode = normalizeDisplayMode(displayModeSetting);
+  const selectedWindowResolution = windowResolution;
+  const rendererResolution = rendererResolutionSetting;
 
   return (
     <div className="section selected">
@@ -104,17 +115,17 @@ export default function DisplayContent({ player, setPlayerField, roomRef }) {
               { label: t("Fullscreen"), value: "fullscreen" },
             ]}
             defaultValue={defaults.displayMode}
-            onChange={(value) => rendererChanged("displayMode", value)}
+            onChange={(value) => updateRenderer("displayMode", setDisplayMode, value)}
           />
           <ResolutionSelect
             title={t("Window resolution")}
             help={displayMode === "fullscreen" ? t("Used in windowed mode.") : t("Size of the window. The game area inside it may be smaller.")}
-            value={windowResolution}
+            value={selectedWindowResolution}
             nativeLabel={t("Maximized")}
-            choices={resolutionChoices({ ...lists, current: windowResolution })}
+            choices={resolutionChoices({ ...lists, current: selectedWindowResolution })}
             defaultValue={defaults.windowResolution}
             disabled={displayMode === "fullscreen"}
-            onChange={(value) => rendererChanged("windowResolution", value)}
+            onChange={(value) => updateRenderer("windowResolution", setWindowResolution, value)}
           />
         </>
       )}
@@ -127,22 +138,22 @@ export default function DisplayContent({ player, setPlayerField, roomRef }) {
         nativeLabel={t("Native (game area size)")}
         choices={resolutionChoices({ ...lists, current: rendererResolution })}
         defaultValue={defaults.resolution}
-        onChange={(value) => rendererChanged("resolution", value)}
+        onChange={(value) => updateRenderer("resolution", setRendererResolution, value)}
       />
       <SliderOption
         title={t("Resolution scale")}
         min={0.1}
         max={1}
         step={0.1}
-        value={renderer.resolutionScale}
+        value={resolutionScale}
         defaultValue={defaults.resolutionScale}
-        onChange={(value) => rendererChanged("resolutionScale", value)}
+        onChange={(value) => updateRenderer("resolutionScale", setResolutionScale, value)}
       />
 
       <div className="settings-group-title">{t("Performance")}</div>
       <SelectOption
         title={t("FPS limit")}
-        value={renderer.fpsLimit ?? defaults.fpsLimit}
+        value={fpsLimit}
         options={[
           {
             label: monitor.detected
@@ -154,37 +165,37 @@ export default function DisplayContent({ player, setPlayerField, roomRef }) {
           { label: t("Custom"), value: "custom" },
         ]}
         defaultValue={defaults.fpsLimit}
-        onChange={(value) => rendererChanged("fpsLimit", value)}
+        onChange={(value) => updateRenderer("fpsLimit", setFpsLimit, value)}
       />
-      {renderer.fpsLimit === "custom" && (
+      {fpsLimit === "custom" && (
         <NumericInput
           title={t("Custom FPS limit (0 = unlimited)")}
           min={0}
           max={1000}
-          value={renderer.targetFPS ?? defaults.targetFPS}
+          value={targetFPS}
           defaultValue={defaults.targetFPS}
-          onChange={(value) => rendererChanged("targetFPS", value)}
+          onChange={(value) => updateRenderer("targetFPS", setTargetFPS, value)}
         />
       )}
       <Toggle
         title={t("Use WebGPU")}
-        value={renderer.webGPU}
+        value={webGPU}
         defaultValue={defaults.webGPU}
-        onChange={(value) => rendererChanged("webGPU", value)}
+        onChange={(value) => updateRenderer("webGPU", setWebGPU, value)}
       />
       <Toggle
         title={t("Immediate render")}
         help={t("Draws a frame as soon as you press a game key, instead of waiting for the next one of the FPS limit, so the key reaches the screen sooner (about half a frame). It helps at 144 and 240 Hz too. With a limit far below your monitor's rate the extra frames make the motion less even. No effect without an FPS limit.")}
-        value={renderer.immediateRender ?? defaults.immediateRender}
+        value={immediateRender}
         defaultValue={defaults.immediateRender}
-        onChange={(value) => rendererChanged("immediateRender", value)}
+        onChange={(value) => updateRenderer("immediateRender", setImmediateRender, value)}
       />
       <Toggle
         title={t("Fast extrapolation")}
         help={t("Reuses the predicted game physics between frames instead of recomputing it every frame. Gives much higher FPS in crowded rooms, especially as a client with high ping. Same result as without it. Takes effect when you join or create the next room.")}
-        value={renderer.extrapolationCache ?? defaults.extrapolationCache}
+        value={extrapolationCache}
         defaultValue={defaults.extrapolationCache}
-        onChange={(value) => rendererChanged("extrapolationCache", value)}
+        onChange={(value) => updateRenderer("extrapolationCache", setExtrapolationCache, value)}
       />
     </div>
   );
