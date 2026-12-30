@@ -11,7 +11,7 @@ export const BUILTIN_THEMES = {
     name: 'Classic',
     builtIn: true,
     // The page background behind the menus (themeBackground.js): HaxBall's own picture.
-    background: { type: 'default', size: 'cover' },
+    background: { type: 'default', size: 'tile' },
     variables: {
       '--bg-primary': '#1a2125',
       '--bg-primary-rgb': '26, 33, 37',
