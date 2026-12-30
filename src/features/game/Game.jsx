@@ -35,7 +35,6 @@ import { useMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
 import { getHudPreview, subscribeHudPreview, useHudLayout } from "./hudPreview.js";
 import { t, useT } from "../../i18n/index.js";
 import { useClips } from "../clips/useClips.js";
-import { keyLabel } from "../plugins/keyNames.js";
 import { insertMention, roomPlayerLimit } from "./playerChat.js";
 import { accessDeniedText, canUseCommand, commandPermissions, commandUsage, findBuiltinCommand, helpLines, helpTopic, listCommands } from "./chatCommands.js";
 import { describeRoom } from "../discord/activity.js";
@@ -55,7 +54,7 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
   const session = useMemo(() => getRoomSession(roomRef.current, API), [roomRef, API]);
   const { player, setPlayerField } = usePlayerData();
   // Before the room effects: on leave, the recorder is given back before the room is left.
-  const clips = useClips(roomRef, session, API, player.clips);
+  useClips(roomRef, session, API, player.clips);
   const [roomName, setRoomName] = useState(null);
   const [stadiumName, setStadiumName] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -814,16 +813,6 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
         )}
         <SoundButton sound={player.sound} soundInstance={soundInstanceRef.current} setPlayerField={setPlayerField}></SoundButton>
         <button data-hook="menu" disabled={!gameStarted} onClick={handleMenu}><i className="icon-menu" />{t("Menu")}<span className="tooltip">{t("Toggle room view")} [Escape]</span></button>
-        {clips.canSave && (
-          // Blurred so a later Space (kick) does not press it again.
-          <button data-hook="clip" onClick={(e) => { e.currentTarget.blur(); clips.saveClip(); }}>
-            <i className="icon-star" />{t("Clip")}
-            <span className="tooltip">
-              {t("Save the last {seconds} seconds as a clip", { seconds: clips.seconds })}
-              {clips.hotkey.length > 0 && ` [${clips.hotkey.map(keyLabel).join(", ")}]`}
-            </span>
-          </button>
-        )}
         <PluginButtons place="game" />
         <button data-hook="settings" onClick={handleSettings}><i className="icon-cog" /></button>
       </div>

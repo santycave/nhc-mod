@@ -217,8 +217,103 @@
     height: auto
 }
 
-/* The in-game bar is at the top of the screen: show the Clip button's tooltip below it. */
-.game-view>.buttons [data-hook=clip] .tooltip {
-    bottom: auto;
-    top: 130%
+/* The Replays entry point: choose a local file or browse clips without leaving the dialog. */
+.replay-source-view {
+    display: flex;
+    flex-direction: column;
+    width: 480px;
+    max-width: calc(100vw - 20px);
+    max-height: min(460px, calc(100vh - 20px));
+    min-height: 0;
+    position: relative
+}
+
+.replay-source-view .replay-source-intro {
+    margin: 0 0 12px;
+    color: var(--text-secondary);
+    font-size: 13px
+}
+
+.replay-source-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px
+}
+
+.dialog.replay-source-view .replay-source-options>button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 12px;
+    text-align: left
+}
+
+.replay-source-options>button>i {
+    flex: 0 0 24px;
+    font-size: 20px;
+    text-align: center
+}
+
+.replay-source-options>button>span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 3px
+}
+
+.replay-source-options small {
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: normal;
+    white-space: normal
+}
+
+.replay-source-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px
+}
+
+.replay-source-error {
+    margin-top: 8px;
+    overflow-wrap: anywhere
+}
+
+.replay-source-browser {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1
+}
+
+.replay-source-browser-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600
+}
+
+.dialog.replay-source-view .replay-source-browser-head button {
+    padding: 4px 10px;
+    font-size: 12px
+}
+
+.replay-source-view .replay-source-browser .clips-browser {
+    flex: 1;
+    min-height: 0
+}
+
+.replay-source-view .replay-source-browser .clips-browser .clips-splitter {
+    height: 230px;
+    flex: 1;
+    min-height: 150px
+}
+
+@media (max-width: 520px) {
+    .replay-source-view .replay-source-browser .clips-browser .clips-splitter {
+        height: 190px
+    }
 }

@@ -8,7 +8,6 @@ import InputDialog from "../../components/InputDialog.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import ProfilesDialog from "../profiles/ProfilesDialog.jsx";
 import { usePlayerData } from "../../hooks/usePlayerData.jsx";
-import { setPendingReplay } from "../replay/replayStore.js";
 import {
   DISTANCE_LIMITS, defaultDescending, filterAndSortRooms, hasActiveFilters, roomInfoOf, roomListTotals, showsRooms,
   sortColumn,
@@ -22,8 +21,7 @@ import CountryFilter from "./components/CountryFilter.jsx";
 import PluginButtons from "../plugins/PluginButtons.jsx";
 import { emit as emitClientEvent } from "../plugins/clientPlugins.js";
 import { t, useT } from "../../i18n/index.js";
-import ClipsDialog from "../clips/ClipsDialog.jsx";
-import { getClipStore } from "../clips/clipFiles.js";
+import ReplaySourceDialog from "../replay/ReplaySourceDialog.jsx";
 import "../../assets/css/flags.css";
 import "../../assets/css/roomList.css";
 
@@ -314,26 +312,9 @@ function RoomList() {
     setPopupProps({});
     setPopupComponent(() => ProfilesDialog);
   }, []);
-  const [replayError, setReplayError] = useState(null);
-  const closeReplayError = useCallback(() => setReplayError(null), []);
-  const openReplay = useCallback(async (e) => {
-    const input = e.target;
-    const file = input.files?.[0];
-    input.value = ""; // lets the same file be picked again
-    if (!file) return;
-    try {
-      const data = new Uint8Array(await file.arrayBuffer());
-      window.API.Replay.readAll(data); // throws on files that are not version 3 replays
-      setPendingReplay(file.name, data);
-      navigate("/Replay");
-    } catch (err) {
-      if (isMountedRef.current) setReplayError(t("\"{file}\" is not a valid .hbr2 replay ({error}).", { file: file.name, error: err?.message ?? err }));
-    }
-  }, [navigate]);
-  // Saved clips are files in a folder, so they can only be listed on desktop.
-  const showClips = useCallback(() => {
+  const showReplays = useCallback(() => {
     setPopupProps({});
-    setPopupComponent(() => ClipsDialog);
+    setPopupComponent(() => ReplaySourceDialog);
   }, []);
 
   useEffect(() => {
@@ -400,14 +381,6 @@ function RoomList() {
             popupComponentProps={popupProps}
             closePopup={closePopup}
           />
-          {replayError && (
-            <ConfirmDialog
-              title={t("Can't open replay")}
-              message={replayError}
-              buttons={[{ label: t("Ok"), onClick: closeReplayError }]}
-              onDismiss={closeReplayError}
-            />
-          )}
           {confirmClear && (
             <ConfirmDialog
               title={t("Clear the history?")}
@@ -551,25 +524,10 @@ function RoomList() {
                 </button>
                 <PluginButtons place="roomList" />
                 <div className="spacer"></div>
-                <div className="file-btn">
-                  <label htmlFor="replayfile">
-                    <i className="icon-play"></i>
-                    <div>{t("Replays")}</div>
-                  </label>
-                  <input
-                    id="replayfile"
-                    type="file"
-                    accept=".hbr2"
-                    data-hook="replayfile"
-                    onChange={openReplay}
-                  ></input>
-                </div>
-                {getClipStore().hasFolder && (
-                  <button onClick={showClips} data-hook="clips">
-                    <i className="icon-star"></i>
-                    <div>{t("Clips")}</div>
-                  </button>
-                )}
+                <button onClick={showReplays} data-hook="replays">
+                  <i className="icon-play"></i>
+                  <div>{t("Replays")}</div>
+                </button>
                 <button onClick={handleSettings} data-hook="settings">
                   <i className="icon-cog"></i>
                   <div>{t("Settings")}</div>

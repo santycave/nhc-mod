@@ -105,7 +105,7 @@ export default function ClipsContent({ player, setPlayerField, roomRef }) {
       <div className="settings-group-title">{t("Recording")}</div>
       <Toggle
         title={t("Automatic clips")}
-        help={t("Keeps the last seconds of the game in memory: save them as a replay with the hotkey or the Clip button.")}
+        help={t("Keeps the last seconds of the game in memory: save them as a replay with the hotkey.")}
         value={clips.enabled}
         defaultValue={CLIP_DEFAULTS.enabled}
         onChange={(value) => change("enabled", value)}

@@ -1,5 +1,5 @@
 // Clips in a room view: runs the clip buffer while the settings ask for it, saves clips with the
-// hotkey, the in-game button and after goals, and gives the room its recorder back on leave.
+// hotkey and after goals, and gives the room its recorder back on leave.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t } from "../../i18n/index.js";
 import { createClipRecorder } from "./clipRecorder.js";
