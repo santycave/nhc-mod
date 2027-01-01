@@ -368,8 +368,9 @@ input[type=range] {
     padding: 0 2px !important;
 }
 
+/* The height stays odd: the bar has 31px inside its border, so 17px leaves 7px above and below. */
 .game-state-view .bar > .scoreboard .teamicon {
-    width: 22px !important;
+    width: 24px !important;
     height: 17px !important;
     border-radius: min(var(--theme-radius, 0px), 4px) !important;
     box-shadow: none !important;
@@ -483,4 +484,80 @@ input[type=range] {
 /* The chosen font everywhere, except code (monospace) and the icon font's own elements. */
 body :not(code, pre, textarea, i, [class*="icon-"]) {
     font-family: var(--theme-font, 'Noto Sans', 'Segoe UI', sans-serif) !important;
+}
+
+/* ── Prueba: lista de salas a pantalla completa, con los botones a la izquierda ── */
+.roomlist-view {
+    box-sizing: border-box;
+    padding: 19px 24px;
+}
+
+.roomlist-view > .dialog,
+.room-view.roomlist-view > .container {
+    max-width: none;
+    max-height: none;
+}
+
+.roomlist-view > .notice {
+    max-width: none;
+}
+
+.roomlist-view > .dialog > .splitter > .buttons,
+.room-view.roomlist-view > .container > .splitter > .buttons {
+    order: -1;
+    margin-right: 12px;
+}
+
+.roomlist-view > .dialog > .splitter > .list,
+.room-view.roomlist-view > .container > .splitter > .list {
+    margin-right: 0;
+}
+
+.roomlist-view > .dialog > p {
+    display: none;
+}
+
+/* Filas rectas y continuas, con aire entre la barra de selección y la estrella. */
+.roomlist-view .list table {
+    border-spacing: 0;
+}
+
+.roomlist-view .list tbody tr,
+.roomlist-view .list tbody td {
+    border-radius: 0 !important;
+}
+
+.roomlist-view .list thead td:first-child,
+.roomlist-view .list tbody td:first-child {
+    padding-left: 10px;
+}
+
+/* Botones: iconos en una columna fija y texto alineado a la izquierda. */
+.roomlist-view > .dialog > .splitter > .buttons > button {
+    align-items: center;
+    gap: 8px;
+}
+
+.roomlist-view > .dialog > .splitter > .buttons > button > i {
+    flex: 0 0 18px;
+    text-align: center;
+}
+
+.roomlist-view > .dialog > .splitter > .buttons > button > i::before {
+    margin: 0;
+}
+
+.roomlist-view > .dialog > .splitter > .buttons > button > div {
+    text-align: left;
+}
+
+/* Join Room es la acción principal cuando hay una sala seleccionada. */
+.roomlist-view > .dialog > .splitter > .buttons > button[data-hook=join]:enabled {
+    background-color: var(--cv-accent) !important;
+    border-color: var(--cv-accent) !important;
+    color: var(--text-dark) !important;
+}
+
+.roomlist-view > .dialog > .splitter > .buttons > button[data-hook=join]:enabled:hover {
+    background-color: var(--cv-accent-hover) !important;
 }
