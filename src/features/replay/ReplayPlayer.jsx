@@ -20,6 +20,7 @@ import ReplayMatches from "./ReplayMatches.jsx";
 import ReplayStats, { StatsIcon } from "./ReplayStats.jsx";
 import { t, useT } from "../../i18n/index.js";
 import "../../assets/css/replay.css";
+import "../../assets/css/ball-font.css";
 
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
 const NORMAL_SPEED_INDEX = SPEEDS.indexOf(1);
@@ -548,13 +549,13 @@ function ReplayView({ replay }) {
           <i className="icon-to-start" /><span className="tooltip">{t("Restart")}</span>
         </button>
         <button data-hook="prevgoal" className="compact" onClick={() => jumpToGoal(-1)} disabled={goalMarkers.length === 0}>
-          <i className="icon-left-dir" /><i className="icon-circle" /><span className="tooltip">{t("Previous goal")} [PgUp]</span>
+          <i className="icon-left-dir" /><i className="ball-futbol" /><span className="tooltip">{t("Previous goal")} [PgUp]</span>
         </button>
         <button data-hook="play" onClick={togglePlay}>
           <i className={playing ? "icon-pause" : "icon-play"} /><span className="tooltip">{playing ? t("Pause") : t("Play")} [Space]</span>
         </button>
         <button data-hook="nextgoal" className="compact" onClick={() => jumpToGoal(1)} disabled={goalMarkers.length === 0}>
-          <i className="icon-circle" /><i className="icon-right-dir" /><span className="tooltip">{t("Next goal")} [PgDn]</span>
+          <i className="ball-futbol" /><i className="icon-right-dir" /><span className="tooltip">{t("Next goal")} [PgDn]</span>
         </button>
         <button data-hook="prevframe" className="compact frame-step" onClick={() => stepFrame(-1)}>
           <i className="icon-left-dir" /><span className="tooltip">{t("Previous frame")} [,]</span>

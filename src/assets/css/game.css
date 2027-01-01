@@ -3575,6 +3575,14 @@ th {
     margin-right: 6px
 }
 
+/* One height for all of them, whatever is inside: text, a font icon or a drawing */
+.replay-controls-view>button {
+    box-sizing: border-box;
+    height: 28px;
+    padding-top: 0;
+    padding-bottom: 0
+}
+
 .replay-controls-view button {
     background-color: var(--btn-primary)
 }
