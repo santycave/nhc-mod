@@ -4,18 +4,18 @@
   "main": "main.js",
   "private": true,
   "version": "2.3.5",
-  "manifestUrl": "https://github.com/santycave/nhc-mod/releases/download/latest/manifest.json",
+  "manifestUrl": "https://github.com/santycave/cvapp/releases/download/latest/manifest.json",
   "packages": {
     "win": {
-      "url": "https://github.com/santycave/nhc-mod/releases/download/latest/cvapp-win.zip",
+      "url": "https://github.com/santycave/cvapp/releases/download/latest/cvapp-win.zip",
       "execPath": "cvapp.exe"
     },
     "linux64": {
-      "url": "https://github.com/santycave/nhc-mod/releases/download/latest/cvapp-linux.zip",
+      "url": "https://github.com/santycave/cvapp/releases/download/latest/cvapp-linux.zip",
       "execPath": "cvapp"
     },
     "android": {
-      "url": "https://github.com/santycave/nhc-mod/releases/download/latest/cvapp-android.apk"
+      "url": "https://github.com/santycave/cvapp/releases/download/latest/cvapp-android.apk"
     }
   },
   "type": "module",

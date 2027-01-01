@@ -35,7 +35,7 @@ The client includes a custom PIXI.js renderer that supports both WebGL and the n
 
 ## Installation
 
-1. Go to the [Releases](https://github.com/santycave/nhc-mod/releases) page.
+1. Go to the [Releases](https://github.com/santycave/cvapp/releases) page.
 2. Download the latest `.zip` file for your platform: `cvapp-win.zip` (Windows) or `cvapp-linux.zip` (Linux).
 3. Extract the contents to a folder.
 4. Run `cvapp.exe` (Windows) or `cvapp` (Linux).
@@ -58,8 +58,8 @@ If you want to contribute or build from source:
 
 ```bash
 # Clone the repository
-git clone https://github.com/santycave/nhc-mod.git
-cd nhc-mod
+git clone https://github.com/santycave/cvapp.git
+cd cvapp
 
 # Install dependencies
 npm install
@@ -126,13 +126,13 @@ Signing: `android/app/build.gradle` reads `keystore.properties` (`storeFile`, `s
 In-app updates: on start the Android app reads the release manifest (`manifestUrl` in `package.json`) and, if its `version` is newer, offers the APK at `packages.android.url`. To publish one, upload the APK to the release and make sure the manifest has:
 
 ```json
-"android": { "url": "https://github.com/santycave/nhc-mod/releases/download/latest/cvapp-android.apk" }
+"android": { "url": "https://github.com/santycave/cvapp/releases/download/latest/cvapp-android.apk" }
 ```
 
 ## Project Structure
 
 ```
-nhc-mod/
+cvapp/
 ├── main.js                    # NW.js entry point (loads API, starts the debug log, opens window)
 ├── debug/                     # Log files, crash reports and crash dump reading (runs in main.js)
 ├── index.html                 # HTML shell
