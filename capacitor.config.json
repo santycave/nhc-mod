@@ -1,6 +1,6 @@
 {
   "appId": "com.nodehaxball.client",
-  "appName": "NHCmod",
+  "appName": "CVApp",
   "webDir": "dist",
   "plugins": {
     "SystemBars": {

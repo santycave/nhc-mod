@@ -6,10 +6,10 @@ import { t } from "../../i18n/index.js";
 
 export const DISCORD_DEFAULTS = playerDefaultValues.discord;
 
-// The image Discord shows next to the activity: NHCmod's logo (an Art Asset of NHCmod's Discord
+// The image Discord shows next to the activity: CVApp's logo (an Art Asset of CVApp's Discord
 // application), unless the player gives a link to an image of their own.
 export const DEFAULT_LARGE_IMAGE = "logo";
-const LARGE_IMAGE_TEXT = "NHCmod";
+const LARGE_IMAGE_TEXT = "CVApp";
 // Discord refuses the whole activity when an image link is longer than this.
 export const MAX_IMAGE_URL = 256;
 

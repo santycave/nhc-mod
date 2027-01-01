@@ -48,7 +48,7 @@ Only something outside the app can see when the picture changes:
   analyzer's detection area on your player or the ball, and kick repeatedly; compare settings
   with 50+ clicks each.
 - **PresentMon** (free, Intel, https://github.com/GameTechDev/PresentMon), as administrator,
-  recording the `nhcmod.exe` processes while you play: for every frame it gives when it was
+  recording the `cvapp.exe` processes while you play: for every frame it gives when it was
   presented and when it was actually displayed (part 4), the time between displayed frames
   (pacing) and, in recent versions, an estimate of click → photons. Its CSV columns are
   documented on that page.

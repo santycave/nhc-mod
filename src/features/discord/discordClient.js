@@ -3,7 +3,7 @@
 // client keeps trying to reach it, waiting longer after every failed try.
 import { OP, createFrameDecoder, encodeFrame, ipcPaths } from "./ipc.js";
 
-// NHCmod's Discord application: Discord shows its name on the profile ("Playing ...") and has the
+// CVApp's Discord application: Discord shows its name on the profile ("Playing ...") and has the
 // images the activity can use by key (the "logo" Art Asset).
 export const DISCORD_CLIENT_ID = "1584928135206666372";
 // Discord takes about 5 activity updates every 20 seconds: never send them more often than this.

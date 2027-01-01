@@ -6,7 +6,7 @@ const Updater = require("./updater/updater.js").default || require("./updater/up
 const { createDebugSession } = require("./debug/debugSession.js");
 const { LEGACY_EXPORT_FLAG, exportLegacyData, migrateLegacyData } = require("./updater/legacyData.js");
 
-// The hidden instance that reads the data of Node Haxball Client (the app's old name) for NHCmod's
+// The hidden instance that reads the data of Node Haxball Client (the app's old name) for CVApp's
 // first start, on the old data folder (updater/legacyData.js): it only does that, and quits.
 const legacyExportArg = nw.App.argv.find((a) => a.startsWith(LEGACY_EXPORT_FLAG));
 if (legacyExportArg) {

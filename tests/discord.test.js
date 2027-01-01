@@ -7,7 +7,7 @@ import {
 } from '../src/features/discord/activity.js';
 import { DISCORD_CLIENT_ID, MIN_UPDATE_MS, createDiscordClient } from '../src/features/discord/discordClient.js';
 
-const LOGO = { large_image: 'logo', large_text: 'NHCmod' };
+const LOGO = { large_image: 'logo', large_text: 'CVApp' };
 
 test('frames: little endian opcode and length, then the JSON body', () => {
   const frame = encodeFrame(OP.HANDSHAKE, { v: 1, client_id: '123' });
@@ -89,7 +89,7 @@ test('settings saved by older versions: only an https large image survives', () 
   const activity = buildActivity({ screen: 'room', since: 5, room: { name: 'Futsal', players: 2, max: null, isHost: false, team: 1, score: null } }, old);
   assert.equal(activity.details, 'Futsal', 'old texts are not used');
   assert.equal(activity.state, 'Playing · 2 players');
-  assert.deepEqual(activity.assets, { large_image: 'https://example.com/me.png', large_text: 'NHCmod' });
+  assert.deepEqual(activity.assets, { large_image: 'https://example.com/me.png', large_text: 'CVApp' });
 });
 
 const room = {
@@ -114,7 +114,7 @@ test('activity image: the logo, or the player\'s own https link', () => {
   const image = (largeImage) => buildActivity({ screen: 'menu' }, { largeImage }).assets;
   assert.deepEqual(image(''), LOGO);
   assert.deepEqual(image(undefined), LOGO);
-  assert.deepEqual(image('https://i.imgur.com/abc.png'), { large_image: 'https://i.imgur.com/abc.png', large_text: 'NHCmod' });
+  assert.deepEqual(image('https://i.imgur.com/abc.png'), { large_image: 'https://i.imgur.com/abc.png', large_text: 'CVApp' });
   assert.deepEqual(image('http://i.imgur.com/abc.png'), LOGO);
   assert.deepEqual(image('my_asset'), LOGO);
   assert.deepEqual(image(`https://example.com/${'a'.repeat(300)}`), LOGO);
@@ -200,7 +200,7 @@ test('client: finds Discord, handshakes and sends the activity within the rate l
   await tick();
   const socket = net.sockets.find((s) => s.path === '/run/discord-ipc-1');
   assert.ok(socket);
-  assert.equal(DISCORD_CLIENT_ID, '1584928135206666372', "NHCmod's application");
+  assert.equal(DISCORD_CLIENT_ID, '1584928135206666372', "CVApp's application");
   assert.deepEqual(socket.written[0], { op: OP.HANDSHAKE, data: { v: 1, client_id: DISCORD_CLIENT_ID } });
   socket.emit('data', encodeFrame(OP.FRAME, { cmd: 'DISPATCH', evt: 'READY', data: { user: { username: 'pibe' } } }));
   assert.deepEqual(client.getStatus(), { code: 'connected', user: 'pibe' });

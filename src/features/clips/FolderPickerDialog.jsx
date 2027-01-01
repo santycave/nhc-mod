@@ -184,7 +184,7 @@ export default function FolderPickerDialog({ title, initialPath, onSelect, onClo
         popupComponentProps={{
           title: t("New folder"),
           message: t("Name of the folder to create in {folder}:", { folder: listing?.path ?? "" }),
-          placeholder: t("NHCmod Clips"),
+          placeholder: t("CVApp Clips"),
           submitText: t("Create"),
           onSubmit: createFolder,
           onCancel: () => setNaming(false),

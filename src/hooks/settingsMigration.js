@@ -4,7 +4,7 @@
 // stays as they left it. A new step gets the next number and goes at the end.
 
 const STEPS = [
-  // 1 (NHCmod): the FPS limit follows the monitor's refresh rate (it was a fixed 80 FPS; an own
+  // 1 (CVApp): the FPS limit follows the monitor's refresh rate (it was a fixed 80 FPS; an own
   // number is kept), immediate render is on and Discord Rich Presence is on.
   (data) => {
     const renderer = { ...(data.renderer ?? {}) };

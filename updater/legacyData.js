@@ -1,12 +1,12 @@
-// Bringing the player's data over from Node Haxball Client, the app's name before NHCmod.
+// Bringing the player's data over from the app's old names (NHCmod, Node Haxball Client).
 //
 // NW.js keeps an app's data in a folder named after package.json's "name"
-// (%LOCALAPPDATA%\<name>\User Data, ~/.config/<name>), so NHCmod starts with an empty one. The
+// (%LOCALAPPDATA%\<name>\User Data, ~/.config/<name>), so CVApp starts with an empty one. The
 // web storage there (localStorage: profiles and settings; IndexedDB: sounds, avatars, field
 // pictures, stadiums) belongs to the app's origin, chrome-extension://<id>; package.json's
 // "domain" keeps the old id, so the old data can be read and written with the same keys.
 //
-// On NHCmod's first start (main.js), if the old folder exists, NHCmod runs itself once more with
+// On CVApp's first start (main.js), if the old folder exists, CVApp runs itself once more with
 // --user-data-dir=<old folder> and LEGACY_EXPORT_FLAG: that hidden instance reads the old storage
 // through the browser itself (no database files are copied by hand) and writes it to a temp file,
 // which the normal start then loads (both through a hidden page, updater/storage.html). The plugins
@@ -19,22 +19,23 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-export const LEGACY_NAME = "node-haxball-client";
+// The app's old names, the newest first: the data of the first one found is brought.
+export const LEGACY_NAMES = ["nhcmod", "node-haxball-client"];
 export const LEGACY_EXPORT_FLAG = "--nhc-export-legacy=";
 export const MAX_ATTEMPTS = 3;
-export const LEGACY_CLIPS_FOLDER = "Haxball Clips";
-export const CLIPS_FOLDER = "NHCmod Clips";
+export const LEGACY_CLIPS_FOLDERS = ["NHCmod Clips", "Haxball Clips"];
+export const CLIPS_FOLDER = "CVApp Clips";
 const EXPORT_TIMEOUT_MS = 30000;
 const OLD_APP_WAIT_MS = 15000;
 
 // The old app's user data folder, where this app's is (the segment named after the app swapped).
-export function legacyPaths(dataPath, appName, sep = path.sep) {
+export function legacyPaths(dataPath, appName, sep = path.sep, legacyName = LEGACY_NAMES[0]) {
   // Parse with the rules of the separator, not of the OS running this (the tests use both).
   const paths = sep === "\\" ? path.win32 : path.posix;
   const parts = paths.dirname(dataPath).split(/[\\/]/);
   const index = parts.lastIndexOf(appName);
-  if (index < 0 || appName === LEGACY_NAME) return null;
-  parts[index] = LEGACY_NAME;
+  if (index < 0 || LEGACY_NAMES.includes(appName)) return null;
+  parts[index] = legacyName;
   const userData = parts.join(sep);
   return { userData, dataPath: userData + sep + paths.basename(dataPath) };
 }
@@ -193,7 +194,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Runs the hidden exporting instance on the old data folder; resolves with the export or null.
 export async function runLegacyExport({ execPath, appArgs = [], userData, log = () => {} }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nhcmod-migrate-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cvapp-migrate-"));
   const file = path.join(dir, "export.json");
   try {
     const child = child_process.spawn(execPath, [...appArgs, `--user-data-dir=${userData}`, `${LEGACY_EXPORT_FLAG}${file}`], { stdio: "ignore", windowsHide: true });
@@ -260,8 +261,17 @@ export async function migrateLegacyData({ nw, log = () => {} }) {
   try {
     const state = readMarker(nw);
     if (state?.at || (state?.attempts ?? 0) >= MAX_ATTEMPTS) return;
-    const legacy = legacyPaths(nw.App.dataPath, nw.App.manifest.name);
-    if (!legacy || !fs.existsSync(path.join(legacy.userData, "Local State"))) {
+    let legacy = null;
+    let legacyName = null;
+    for (const name of LEGACY_NAMES) {
+      const found = legacyPaths(nw.App.dataPath, nw.App.manifest.name, path.sep, name);
+      if (found && fs.existsSync(path.join(found.userData, "Local State"))) {
+        legacy = found;
+        legacyName = name;
+        break;
+      }
+    }
+    if (!legacy) {
       writeMarker(nw, { at: Date.now(), result: "nothing to bring" });
       return;
     }
@@ -273,12 +283,12 @@ export async function migrateLegacyData({ nw, log = () => {} }) {
       writeMarker(nw, { at: Date.now(), result: "this app already had data" });
       return;
     }
-    log(`Bringing the data of ${LEGACY_NAME} from ${legacy.userData}`);
+    log(`Bringing the data of ${legacyName} from ${legacy.userData}`);
     const end = Date.now() + OLD_APP_WAIT_MS;
     while (isLegacyAppRunning(legacy.userData) && Date.now() < end) await sleep(500);
     if (isLegacyAppRunning(legacy.userData)) {
       writeMarker(nw, { attempts: (state?.attempts ?? 0) + 1 });
-      log(`${LEGACY_NAME} is open: its data is brought the next time`);
+      log(`${legacyName} is open: its data is brought the next time`);
       return;
     }
     // A build has its app in package.nw next to the executable; from source, the app folder.
@@ -293,10 +303,10 @@ export async function migrateLegacyData({ nw, log = () => {} }) {
     const result = await importStorage(storage.win, dump);
     const plugins = copyFolderIfMissing(path.join(legacy.dataPath, "addons"), path.join(nw.App.dataPath, "addons"));
     const documents = path.join(os.homedir(), "Documents");
-    const clips = copyFolderIfMissing(path.join(documents, LEGACY_CLIPS_FOLDER), path.join(documents, CLIPS_FOLDER));
+    const clips = LEGACY_CLIPS_FOLDERS.some((folder) => copyFolderIfMissing(path.join(documents, folder), path.join(documents, CLIPS_FOLDER)));
     const summary = `${result.keys} settings, ${result.records} stored files and stadiums${plugins ? ", plugins" : ""}${clips ? ", clips" : ""}`;
     writeMarker(nw, { at: Date.now(), result: summary });
-    log(`Brought from ${LEGACY_NAME}: ${summary}`);
+    log(`Brought from ${legacyName}: ${summary}`);
   } catch (e) {
     log(`Bringing the old data failed: ${e?.stack ?? e}`);
   } finally {

@@ -17,7 +17,7 @@ function statusText(status) {
     case "connected": return status.user ? t("Connected to Discord as {user}.", { user: status.user }) : t("Connected to Discord.");
     case "connecting": return t("Looking for Discord...");
     case "not-found": return t("Discord was not found. Open the Discord app (the desktop one): the client keeps looking for it.");
-    case "invalid-id": return t("Discord did not accept NHCmod's application. Turn the presence off and on to try again.");
+    case "invalid-id": return t("Discord did not accept CVApp's application. Turn the presence off and on to try again.");
     case "error": return t("Discord closed the connection: {error}", { error: status.message || "?" });
     default: return t("Off.");
   }
@@ -31,7 +31,7 @@ function saveLink({ text, value, onChange }) {
   return next;
 }
 
-// The link to an image of the player's own, shown instead of NHCmod's logo. Saved when it loses the
+// The link to an image of the player's own, shown instead of CVApp's logo. Saved when it loses the
 // focus or with Enter, so the presence is not sent while typing; also when the settings close while
 // typing in it (Escape closes them without a blur). A text that is not a usable link is saved as ""
 // (the logo) but stays in the box, with a hint, until it is fixed.
@@ -81,8 +81,8 @@ function ImageLinkSetting({ value, onChange }) {
       </div>
       <div className={`discord-help${invalid ? " invalid" : ""}`} data-hook="discord-image-hint">
         {invalid
-          ? t("Not a usable link (https://, up to {max} characters): the NHCmod logo is shown instead.", { max: MAX_IMAGE_URL })
-          : t("Optional: a link to an image of your own, shown instead of the NHCmod logo.")}
+          ? t("Not a usable link (https://, up to {max} characters): the CVApp logo is shown instead.", { max: MAX_IMAGE_URL })
+          : t("Optional: a link to an image of your own, shown instead of the CVApp logo.")}
       </div>
     </div>
   );

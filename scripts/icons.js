@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The app's icons, all made from one picture: public/applogo.png (NHCmod's logo).
+// The app's icons, all made from one picture: public/applogo.png (CVApp's logo).
 //
 //   node scripts/icons.js [--android]
-//     build/nhcmod.ico: the Windows executable's icon (taskbar, Explorer, shortcuts), with
+//     build/cvapp.ico: the Windows executable's icon (taskbar, Explorer, shortcuts), with
 //       every size Windows asks for, from 16 to 256 px (made by the dist scripts).
 //     --android: also android/app/src/main/res/mipmap-*/ic_launcher*.png, the Android launcher
 //       icons (made by android:sync; they are kept in the repository).
@@ -221,14 +221,14 @@ export function makeIco(pngs) {
 function main(args) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const source = path.join(root, "public", "applogo.png");
-  if (!fs.existsSync(source)) throw new Error(`Missing ${path.relative(root, source)}: put NHCmod's logo there (a PNG, ideally square and at least 256x256)`);
+  if (!fs.existsSync(source)) throw new Error(`Missing ${path.relative(root, source)}: put CVApp's logo there (a PNG, ideally square and at least 256x256)`);
   const logo = decodePng(fs.readFileSync(source));
   if (logo.width < 256 || logo.height < 256) console.warn(`applogo.png is ${logo.width}x${logo.height}: the 256 px icon will be enlarged and look soft`);
 
   const ico = makeIco(ICO_SIZES.map((size) => ({ size, png: encodePng(resizeSquare(logo, size)) })));
   fs.mkdirSync(path.join(root, "build"), { recursive: true });
-  fs.writeFileSync(path.join(root, "build", "nhcmod.ico"), ico);
-  console.log(`build/nhcmod.ico: ${ICO_SIZES.join(", ")} px`);
+  fs.writeFileSync(path.join(root, "build", "cvapp.ico"), ico);
+  console.log(`build/cvapp.ico: ${ICO_SIZES.join(", ")} px`);
 
   const res = path.join(root, "android", "app", "src", "main", "res");
   if (args.includes("--android") && fs.existsSync(res)) {

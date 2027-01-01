@@ -15,7 +15,7 @@ import { MAX_PACKAGE_BYTES, MAX_REDIRECTS, checkInstallTarget, checkManifest, is
 let platform = process.platform;
 platform = /^win/.test(platform) ? 'win' : /^darwin/.test(platform) ? 'mac' : 'linux' + (process.arch == 'ia32' ? '32' : '64');
 
-const USER_AGENT = "NHCmod-updater";
+const USER_AGENT = "CVApp-updater";
 
 function fetchManifest(url, redirectsLeft = MAX_REDIRECTS) {
   return new Promise((resolve, reject) => {
@@ -557,10 +557,10 @@ function copyAppDir(from, to, cb) {
 }
 
 // Windows: the executable of the app's old name (node-haxball-client.exe), left in the folder by
-// the first update to NHCmod, is replaced by a copy of the new one, so shortcuts and pinned
+// the first update to CVApp, is replaced by a copy of the new one, so shortcuts and pinned
 // taskbar icons made for it keep starting the app (an NW.js executable must match its nw.dll).
 // Linux ships a launcher script with the old name instead (scripts/legacy-launcher.sh).
-const LEGACY_EXECUTABLES = ['node-haxball-client.exe'];
+const LEGACY_EXECUTABLES = ['nhcmod.exe', 'node-haxball-client.exe'];
 function refreshLegacyExecutables(dir, execName) {
   for (const name of LEGACY_EXECUTABLES) {
     const legacy = path.join(dir, name);

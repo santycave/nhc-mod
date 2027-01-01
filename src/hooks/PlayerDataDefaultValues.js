@@ -13,7 +13,7 @@ export default {
     // enabled: keep them in memory and save one with the hotkey or the in-game button;
     // autoGoal: save one after every goal (keeps the buffer running even when enabled is off);
     // seconds: clip length (5-120); goalDelay: seconds kept after a goal (0-10);
-    // hotkey: KeyboardEvent.code values; folder: desktop folder ("" = Documents/NHCmod Clips).
+    // hotkey: KeyboardEvent.code values; folder: desktop folder ("" = Documents/CVApp Clips).
     clips: {
       enabled: false,
       autoGoal: false,
@@ -171,8 +171,8 @@ export default {
     },
 
     // Discord Rich Presence (src/features/discord, desktop only): what your Discord profile shows
-    // while you use the client, under NHCmod's own Discord application. largeImage: an https link
-    // to an image of your own ("" = NHCmod's logo). Older versions also saved clientId, smallImage,
+    // while you use the client, under CVApp's own Discord application. largeImage: an https link
+    // to an image of your own ("" = CVApp's logo). Older versions also saved clientId, smallImage,
     // smallText, largeText, details and state: they are ignored now (see normalizeDiscordSettings).
     discord: {
       enabled: true,

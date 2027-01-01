@@ -1,6 +1,6 @@
-# NHCmod
+# CVApp
 
-NHCmod (formerly Node Haxball Client) is a custom desktop client for [HaxBall](https://www.haxball.com/) built with React, Vite, and NW.js. It uses the [node-haxball](https://github.com/wxyz-abcd/node-haxball) library and provides a fully featured UI with extended capabilities beyond the original web client.
+CVApp (formerly Node Haxball Client) is a custom desktop client for [HaxBall](https://www.haxball.com/) built with React, Vite, and NW.js. It uses the [node-haxball](https://github.com/wxyz-abcd/node-haxball) library and provides a fully featured UI with extended capabilities beyond the original web client.
 
 ## Features
 
@@ -27,7 +27,7 @@ NHCmod (formerly Node Haxball Client) is a custom desktop client for [HaxBall](h
 - **Create Room** — Clear sections, automatic or custom location (latitude, longitude and flag, or pick it on a world map), and rooms created from a HaxBall Headless API script (`HBInit`) written, imported or exported in a side editor
 - **Player Menu** — Right click a player to mute them (their messages are hidden until you unmute them) or mention them (`@name` in your chat box), besides the admin options; team and room player counts (`7/12`) in the room view
 - **Chat Commands** — Typing `/` lists the chat commands (the client's and the plugins') with how to use them, marking those only the host or an admin can use; Tab or Enter completes the selected one. `/help` lists them in the chat and `/help <command>` explains one
-- **Discord Rich Presence** — On by default and with nothing to set up: your Discord profile shows you're playing NHCmod, with the room you're in, the players, the score and the time played, the NHCmod logo (or an image link of your own) and an optional Join button (**Settings → Discord**; needs the Discord desktop app open)
+- **Discord Rich Presence** — On by default and with nothing to set up: your Discord profile shows you're playing CVApp, with the room you're in, the players, the score and the time played, the CVApp logo (or an image link of your own) and an optional Join button (**Settings → Discord**; needs the Discord desktop app open)
 - **Bigger Settings** — Sections in a sidebar: Account, Display, Game view, Chat & interface, Sound, Controls, Clips, Appearance, Plugins, Discord and Debug
 - **Logs, Crash Reports and Debug Mode** — Every run is logged to a file; when the client crashes, the next start says so and keeps a report with the log, the system and Chromium's crash dump; a debug mode logs everything and shows errors on screen; **Save debug report** makes a .zip to send (**Settings → Debug**, see [Logs, crash reports and debug mode](#logs-crash-reports-and-debug-mode))
 - **High-Performance Rendering (WebGPU)** — 
@@ -36,13 +36,13 @@ The client includes a custom PIXI.js renderer that supports both WebGL and the n
 ## Installation
 
 1. Go to the [Releases](https://github.com/santycave/nhc-mod/releases) page.
-2. Download the latest `.zip` file for your platform: `nhcmod-win.zip` (Windows) or `nhcmod-linux.zip` (Linux).
+2. Download the latest `.zip` file for your platform: `cvapp-win.zip` (Windows) or `cvapp-linux.zip` (Linux).
 3. Extract the contents to a folder.
-4. Run `nhcmod.exe` (Windows) or `nhcmod` (Linux).
+4. Run `cvapp.exe` (Windows) or `cvapp` (Linux).
 
 ### Coming from Node Haxball Client
 
-Installed copies of Node Haxball Client update to NHCmod by themselves. On its first start NHCmod brings over everything of the old app: profiles and settings, custom sounds, avatars, field pictures, saved stadiums, plugins and the clips in `Documents/Haxball Clips` (now `Documents/NHCmod Clips`). The old data is only read, never changed or deleted. The old executable name keeps working too (`node-haxball-client.exe` is kept as a copy of `nhcmod.exe`; on Linux `node-haxball-client` is a launcher), so existing shortcuts still start the app.
+Installed copies of Node Haxball Client update to CVApp by themselves. On its first start CVApp brings over everything of the old app: profiles and settings, custom sounds, avatars, field pictures, saved stadiums, plugins and the clips in `Documents/Haxball Clips` (now `Documents/CVApp Clips`). The old data is only read, never changed or deleted. The old executable name keeps working too (`node-haxball-client.exe` is kept as a copy of `cvapp.exe`; on Linux `node-haxball-client` is a launcher), so existing shortcuts still start the app.
 
 ## Development
 
@@ -93,7 +93,7 @@ npm run dist:linux
 npm run dist:all
 ```
 
-Output goes to `../nhcmod-out/win` or `../nhcmod-out/linux`. Builds need the logo at `public/applogo.png`: `npm run icons` (run by the dist scripts) makes the Windows executable's `.ico` (16 to 256 px) from it, and `node scripts/icons.js --android` (run by `android:sync`) the Android launcher icons; the window, taskbar and favicon use the PNG itself.
+Output goes to `../cvapp-out/win` or `../cvapp-out/linux`. Builds need the logo at `public/applogo.png`: `npm run icons` (run by the dist scripts) makes the Windows executable's `.ico` (16 to 256 px) from it, and `node scripts/icons.js --android` (run by `android:sync`) the Android launcher icons; the window, taskbar and favicon use the PNG itself.
 
 ### Zipped releases
 
@@ -105,7 +105,7 @@ npm run zip:win
 npm run zip:linux
 ```
 
-Creates `nhcmod-win.zip` or `nhcmod-linux.zip` in `../nhcmod-out/`.
+Creates `cvapp-win.zip` or `cvapp-linux.zip` in `../cvapp-out/`.
 
 ### Releases and update signing
 
@@ -119,14 +119,14 @@ The updater only installs a zip that matches the manifest's sha256. To also make
 npm run android:release
 ```
 
-Builds the signed APK at `../nhcmod-out/nhcmod-android.apk`. Its version comes from `package.json` (`1.2.3` → versionCode `10203`).
+Builds the signed APK at `../cvapp-out/cvapp-android.apk`. Its version comes from `package.json` (`1.2.3` → versionCode `10203`).
 
 Signing: `android/app/build.gradle` reads `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) from `HAXBALL_KEYSTORE_PROPERTIES`, `android/keystore.properties` or `../android-signing/keystore.properties`. **Every release must be signed with the same key**: Android refuses an update signed with another one. Never commit the key.
 
 In-app updates: on start the Android app reads the release manifest (`manifestUrl` in `package.json`) and, if its `version` is newer, offers the APK at `packages.android.url`. To publish one, upload the APK to the release and make sure the manifest has:
 
 ```json
-"android": { "url": "https://github.com/santycave/nhc-mod/releases/download/latest/nhcmod-android.apk" }
+"android": { "url": "https://github.com/santycave/nhc-mod/releases/download/latest/cvapp-android.apk" }
 ```
 
 ## Project Structure
@@ -226,7 +226,7 @@ See `src/themes/themes.js` for the full list of available CSS variables.
 
 ### Logs, crash reports and debug mode
 
-Everything is in **Settings → Debug** (the **Open folder** button opens it). On Windows the folder is `%LOCALAPPDATA%\nhcmod\User Data\Debug` (Linux: `~/.config/nhcmod/Debug`), useful when the client does not even open:
+Everything is in **Settings → Debug** (the **Open folder** button opens it). On Windows the folder is `%LOCALAPPDATA%\cvapp\User Data\Debug` (Linux: `~/.config/cvapp/Debug`), useful when the client does not even open:
 
 - `logs/` — one `.log` per run (the last 15): versions, Windows, CPU, RAM, GPU, the pages visited, rooms joined, created and left (and why they closed), the game renderer (WebGPU or WebGL and its adapter), GPU contexts lost, freezes of 3 seconds or more, warnings and every uncaught error with its stack. Without debug mode, from "info" up.
 - `crashes/<date>/` — one folder per crash (the last 10): `report.txt` (what happened, the system, the screen and room, the relevant settings and the last 300 log lines), `log.txt` (the whole run) and the `.dmp` crash dumps Chromium wrote.

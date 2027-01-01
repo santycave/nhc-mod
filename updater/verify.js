@@ -70,7 +70,7 @@ export function isManifestSigned(manifest, publicKeyBase64) {
 export function checkManifest(remote, local) {
   if (!remote || typeof remote.version !== "string") throw new Error("The update information is broken");
   if (local.updateKey && !isManifestSigned(remote, local.updateKey)) {
-    throw new Error("The update information is not signed by NHCmod's release key");
+    throw new Error("The update information is not signed by CVApp's release key");
   }
 }
 

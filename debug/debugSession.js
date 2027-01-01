@@ -214,7 +214,7 @@ export function describeRun(system, info) {
 
 // report.txt: meant to be read by a person (or pasted to an AI), so plain text in sections.
 export function crashReportText({ title, time, run, error, componentStack, dumps = [], system, info, tail = [], debugMode }) {
-  const out = ["NHCmod: crash report", "", `What happened: ${title}`, `When: ${formatTime(time)} (${utcOffset(time)})`];
+  const out = ["CVApp: crash report", "", `What happened: ${title}`, `When: ${formatTime(time)} (${utcOffset(time)})`];
   if (run) {
     out.push(`Run: started ${formatTime(run.started)}${run.lastSeen ? `, last sign of life ${formatTime(run.lastSeen)} (${formatDuration(run.lastSeen - run.started)} after the start)` : ""}`);
   }
@@ -449,7 +449,7 @@ export function createDebugSession({ userDataDir, appVersion, argv = [], version
   }
 
   // ---- start ----
-  const header = `=== NHCmod ${appVersion ?? "?"}: run started ${formatTime(started)} (${utcOffset(started)}), pid ${pid} ===`;
+  const header = `=== CVApp ${appVersion ?? "?"}: run started ${formatTime(started)} (${utcOffset(started)}), pid ${pid} ===`;
   write(header, true);
   log("info", "app", `App ${system.app}, NW.js ${system.nw ?? "-"}, Chromium ${system.chromium ?? "-"}, Node ${system.node ?? "-"}`);
   log("info", "app", `${system.os}, ${system.cpu}, ${system.ram} RAM (${system.freeRam} free)`);
@@ -588,7 +588,7 @@ export function createDebugSession({ userDataDir, appVersion, argv = [], version
       writeMarker();
       const zip = new AdmZip();
       const systemText = [
-        `NHCmod debug report, ${formatTime(now())} (${utcOffset(now())})`,
+        `CVApp debug report, ${formatTime(now())} (${utcOffset(now())})`,
         `Debug mode: ${debugMode ? "on" : "off"}`,
         `Crash dumps are included for the newest ${ZIPPED_DUMP_CRASHES} crash reports; the others are in ${dirs.crashes}`,
         "",

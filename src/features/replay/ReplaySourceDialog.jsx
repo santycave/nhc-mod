@@ -9,7 +9,7 @@ import { readReplayFile } from "./replayFiles.js";
 import { t, useT } from "../../i18n/index.js";
 import "../../assets/css/clips.css";
 
-// The Replays entry point: choose a replay from the computer or from NHC-Mod's clips folder.
+// The Replays entry point: choose a replay from the computer or from CVApp's clips folder.
 export default function ReplaySourceDialog({ onClose }) {
   useT();
   const navigate = useNavigate();
@@ -63,7 +63,7 @@ export default function ReplaySourceDialog({ onClose }) {
               <i className="icon-star" />
               <span>
                 <strong>{t("Browse saved clips")}</strong>
-                <small>{store.hasFolder ? t("Choose a clip saved by NHC-Mod.") : t("The clips folder is only available in the desktop app.")}</small>
+                <small>{store.hasFolder ? t("Choose a clip saved by CVApp.") : t("The clips folder is only available in the desktop app.")}</small>
               </span>
             </button>
           </div>

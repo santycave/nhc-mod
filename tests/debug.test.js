@@ -169,7 +169,7 @@ test('each run writes its own log; debug mode is saved and --debug forces it', (
   s1.markClean();
   s1.dispose();
   const text = fs.readFileSync(s1.paths.logFile, 'utf8');
-  assert.match(text, /^=== NHCmod 9\.9\.9: run started /);
+  assert.match(text, /^=== CVApp 9\.9\.9: run started /);
   assert.doesNotMatch(text, /not written/);
   assert.match(text, /INFO {2}\[test\] written/);
   assert.match(text, /DEBUG \[test\] now written/);
@@ -378,21 +378,21 @@ test('the crash report text reads in sections', () => {
 test('the home folder (with the user name) is written as ~ in the files players may send', () => {
   const home = 'C:\\Users\\Ana';
   const text = [
-    'Log: C:\\Users\\Ana\\AppData\\Local\\nhcmod\\User Data\\Debug\\logs\\a.log',
+    'Log: C:\\Users\\Ana\\AppData\\Local\\cvapp\\User Data\\Debug\\logs\\a.log',
     'ENOENT: c:\\users\\ana\\Documents\\x',
     'url C:/Users/Ana/Documents/y',
     '{"dir": "C:\\\\Users\\\\Ana\\\\Documents"}',
     'C:\\Users\\Anabel stays',
   ].join('\n');
   assert.equal(hideHome(text, home, true), [
-    'Log: ~\\AppData\\Local\\nhcmod\\User Data\\Debug\\logs\\a.log',
+    'Log: ~\\AppData\\Local\\cvapp\\User Data\\Debug\\logs\\a.log',
     'ENOENT: ~\\Documents\\x',
     'url ~/Documents/y',
     '{"dir": "~\\\\Documents"}',
     // Another user whose name starts the same is left alone.
     'C:\\Users\\Anabel stays',
   ].join('\n'));
-  assert.equal(hideHome('/home/ana/.config/nhcmod and /home/ANA/x', '/home/ana', false), '~/.config/nhcmod and /home/ANA/x');
+  assert.equal(hideHome('/home/ana/.config/cvapp and /home/ANA/x', '/home/ana', false), '~/.config/cvapp and /home/ANA/x');
   assert.equal(hideHome('nothing here', '', false), 'nothing here');
   assert.equal(hideHome(null, home, true), null);
 });

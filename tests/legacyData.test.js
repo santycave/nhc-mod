@@ -6,21 +6,21 @@ import path from "node:path";
 import process from "node:process";
 import vm from "node:vm";
 import {
-  LEGACY_NAME, copyFolderIfMissing, decodeValue, encodeValue, isLegacyAppRunning, legacyPaths,
+  LEGACY_NAMES, copyFolderIfMissing, decodeValue, encodeValue, isLegacyAppRunning, legacyPaths,
 } from "../updater/legacyData.js";
 
 test("the old data folder is the same path with the old app name", () => {
-  assert.deepEqual(legacyPaths("C:\\Users\\Ana\\AppData\\Local\\nhcmod\\User Data\\Default", "nhcmod", "\\"), {
+  assert.deepEqual(legacyPaths("C:\\Users\\Ana\\AppData\\Local\\cvapp\\User Data\\Default", "cvapp", "\\", "node-haxball-client"), {
     userData: "C:\\Users\\Ana\\AppData\\Local\\node-haxball-client\\User Data",
     dataPath: "C:\\Users\\Ana\\AppData\\Local\\node-haxball-client\\User Data\\Default",
   });
-  assert.deepEqual(legacyPaths("/home/ana/.config/nhcmod/Default", "nhcmod", "/"), {
+  assert.deepEqual(legacyPaths("/home/ana/.config/cvapp/Default", "cvapp", "/", "node-haxball-client"), {
     userData: "/home/ana/.config/node-haxball-client",
     dataPath: "/home/ana/.config/node-haxball-client/Default",
   });
   // A folder given with --user-data-dir (dev mode) has no app name in it: nothing to bring.
-  assert.equal(legacyPaths("/repo/.nw-local-data/Default", "nhcmod", "/"), null);
-  assert.equal(legacyPaths("/home/ana/.config/node-haxball-client/Default", LEGACY_NAME, "/"), null);
+  assert.equal(legacyPaths("/repo/.nw-local-data/Default", "cvapp", "/", "node-haxball-client"), null);
+  assert.equal(legacyPaths("/home/ana/.config/node-haxball-client/Default", "node-haxball-client", "/"), null);
 });
 
 test("stored values survive the trip through JSON, binary data included", async () => {

@@ -27,7 +27,7 @@ export async function saveDebugReport() {
     shell()?.showItemInFolder(file);
     return file;
   }
-  const name = `nhcmod-log-${fileStamp(Date.now())}.txt`;
+  const name = `cvapp-log-${fileStamp(Date.now())}.txt`;
   downloadFile(name, "text/plain", logAsText());
   return name;
 }

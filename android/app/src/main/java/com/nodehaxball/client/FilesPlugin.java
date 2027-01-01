@@ -22,12 +22,12 @@ import java.io.OutputStream;
 
 /**
  * Saves files the page "downloads" (replays, clips, stadiums...), which the WebView itself ignores.
- * They go to Download/NHCmod, where the user finds them in the Files app.
+ * They go to Download/CVApp, where the user finds them in the Files app.
  * See src/platform/android/downloads.js.
  */
 @CapacitorPlugin(name = "Files")
 public class FilesPlugin extends Plugin {
-    private static final String FOLDER = "NHCmod";
+    private static final String FOLDER = "CVApp";
 
     /**
      * { fileName, mimeType, data (base64), notice } -> { location }: where it was saved.

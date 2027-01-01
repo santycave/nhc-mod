@@ -53,7 +53,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: win
-          path: ${{ runner.workspace }}/nhcmod-out/nhcmod-win.zip
+          path: ${{ runner.workspace }}/cvapp-out/cvapp-win.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: linux
-          path: ${{ runner.workspace }}/nhcmod-out/nhcmod-linux.zip
+          path: ${{ runner.workspace }}/cvapp-out/cvapp-linux.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -107,7 +107,7 @@ jobs:
         run: |
           prerelease=""
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" release/* --title "NHCmod $GITHUB_REF_NAME" \
+          gh release create "$GITHUB_REF_NAME" release/* --title "CVApp $GITHUB_REF_NAME" \
             --generate-notes --latest=false $prerelease
       - name: Update "latest" (read by the in-app updaters)
         if: ${{ !contains(github.ref_name, '-') }}
@@ -115,6 +115,6 @@ jobs:
           if ! gh release view latest > /dev/null 2>&1; then
             gh release create latest --title "Latest" --notes "Always the newest version. The apps update from here." --target "$GITHUB_SHA"
           fi
-          gh release upload latest release/nhcmod-win.zip release/nhcmod-linux.zip --clobber
+          gh release upload latest release/cvapp-win.zip release/cvapp-linux.zip --clobber
           gh release upload latest release/manifest.json --clobber
           gh release edit latest --notes "Always the newest version ($GITHUB_REF_NAME). The apps update from here."
