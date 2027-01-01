@@ -1,12 +1,13 @@
 import React from "react";
 import { useDismissable } from "../../components/layerStack.js";
 import { t, useT } from "../../i18n/index.js";
+import { goalLabel } from "./goalLabel.js";
 import { formatReplayTime } from "./replayTimeline.js";
 
 // The matches found in the replay (each game started and stopped). Picking one restricts the
 // time bar to it, so it can be watched on its own; "Full replay" goes back to the whole file.
 // "Stats" opens the statistics of the selected match (or of the whole replay).
-export default function ReplayMatches({ index, totalFrames, selectedId, onSelect, onExport, onStats, exportError, onClose }) {
+export default function ReplayMatches({ index, totalFrames, selectedId, watchingId, onSelect, onGoal, onExport, onStats, exportError, onClose }) {
   useT();
   useDismissable(onClose);
   const matches = index?.matches ?? [];
@@ -35,7 +36,7 @@ export default function ReplayMatches({ index, totalFrames, selectedId, onSelect
           return (
             <div
               key={match.id}
-              className={`elem${match.id === selectedId ? " selected" : ""}${ready ? "" : " pending"}`}
+              className={`elem${match.id === selectedId ? " selected" : ""}${match.id === watchingId ? " watching" : ""}${ready ? "" : " pending"}`}
               onClick={ready ? () => onSelect(match.id) : undefined}
             >
               <div className="title">
@@ -55,11 +56,29 @@ export default function ReplayMatches({ index, totalFrames, selectedId, onSelect
                   <span className="blue">{match.blue.join(", ")}</span>
                 </div>
               ) : null}
+              {ready && match.goals.length ? (
+                <div className="goal-list">
+                  {match.goals.map((goal) => (
+                    <button
+                      key={goal.frame}
+                      className={goal.team === 1 ? "red" : "blue"}
+                      title={goalLabel(goal)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onGoal(match.id, goal);
+                      }}
+                    >
+                      {formatReplayTime(goal.frame - match.start)}{goal.scorer ? ` ${goal.scorer}` : ""}{goal.ownGoal ? " ↩" : ""}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           );
         })}
         {index?.done && matches.length === 0 ? <div className="empty">{t("No games were played in this replay.")}</div> : null}
       </div>
+      {matches.length && !selected ? <p className="hint">{t("Pick a match to export it")}</p> : null}
       {exportError ? <p className="error">{exportError}</p> : null}
       <div className="buttons">
         <button data-hook="export" disabled={!selected || selected.end == null} onClick={() => onExport(selected)}>

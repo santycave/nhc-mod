@@ -14,7 +14,7 @@ import { getPendingReplay, clearPendingReplay } from "./replayStore.js";
 import { createReplayEngine, FORWARDED_EVENTS } from "./replayEngine.js";
 import {
   FRAMES_PER_SECOND, formatReplayTime, frameAtFraction, goalJumpTarget, goalMarkerClass, goalsFromMarkers,
-  matchRange, rangeFraction,
+  matchRange, rangeFraction, goalLeadFrame,
 } from "./replayTimeline.js";
 import Popup from "../../components/Popup.jsx";
 import SettingsPopup from "../../components/SettingsPopup.jsx";
@@ -22,6 +22,8 @@ import { resolveHudLayout } from "../game/hudLayout.js";
 import { getHudPreview, subscribeHudPreview } from "../game/hudPreview.js";
 import { effectiveFpsLimit } from "../../utils/refreshRate.js";
 import { useMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
+import { useLocalStorageState } from "../../hooks/useLocalStorageState.js";
+import { goalLabel } from "./goalLabel.js";
 import ReplayMatches from "./ReplayMatches.jsx";
 import ReplayStats, { StatsIcon } from "./ReplayStats.jsx";
 import { t, useT } from "../../i18n/index.js";
@@ -104,6 +106,10 @@ function ReplayView({ replay }) {
   const [scrubbing, setScrubbing] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [rendererObj, setRendererObj] = useState(null);
+  const [chatCollapsed, setChatCollapsed] = useLocalStorageState("replayChatCollapsed", false);
+  const [followId, setFollowId] = useState(null);
+  const [watchingId, setWatchingId] = useState(null); // the match the current frame is in
+  const matchesRef = useRef([]);
   // The statistics dialog, open on a match (or on the whole replay: matchId null).
   const [statsOpen, setStatsOpen] = useState(null); // { matchId } | null
 
@@ -115,10 +121,13 @@ function ReplayView({ replay }) {
     () => (selectedMatch ? matchRange(selectedMatch) : null) ?? { start: 0, end: totalFrames },
     [selectedMatch, totalFrames],
   );
+  // The analysis knows who scored; until it is done, the file's markers stand in.
   const goals = useMemo(
-    () => (selectedMatch ? selectedMatch.goals : goalsFromMarkers(engine?.goalMarkers)),
-    [selectedMatch, engine],
+    () => selectedMatch?.goals
+      ?? (index?.done && !index.error ? index.goals : goalsFromMarkers(engine?.goalMarkers)),
+    [selectedMatch, engine, index],
   );
+  useEffect(() => { matchesRef.current = index?.matches ?? []; });
   const goalsRef = useRef(goals);
   useEffect(() => { goalsRef.current = goals; });
 
@@ -243,10 +252,23 @@ function ReplayView({ replay }) {
   useEffect(() => {
     if (!rendererObj?.setHudLayout) return;
     const saved = resolveHudLayout(player.hud, { showFPS, showInputLag, showNetGraph, showPacketLoss });
-    const apply = () => rendererObj.setHudLayout(getHudPreview() ?? saved);
+    const apply = () => {
+      const layout = getHudPreview() ?? saved;
+      // A collapsed chat leaves no room for itself under the field.
+      rendererObj.setHudLayout(chatCollapsed ? { ...layout, chat: { ...layout.chat, visible: false } } : layout);
+    };
     apply();
     return subscribeHudPreview(apply);
-  }, [rendererObj, player.hud, showFPS, showInputLag, showNetGraph, showPacketLoss]);
+  }, [rendererObj, player.hud, showFPS, showInputLag, showNetGraph, showPacketLoss, chatCollapsed]);
+
+  // The camera follows the player picked with a click, whatever the stadium's camera does.
+  useEffect(() => {
+    if (!rendererObj) return;
+    rendererObj.followPlayerId = followId ?? -1;
+    rendererObj.forceFollow = followId != null;
+  }, [rendererObj, followId]);
+
+  const toggleChatCollapsed = useCallback(() => setChatCollapsed((prev) => !prev), [setChatCollapsed]);
 
   const openSettings = useCallback(() => {
     settingsOpenRef.current = true;
@@ -288,6 +310,7 @@ function ReplayView({ replay }) {
     if (!engine) return;
     let raf;
     let lastText = null;
+    let lastMatch = null;
     const loop = (time) => {
       raf = requestAnimationFrame(loop);
       engine.tick(time, !!scrubRef.current);
@@ -295,6 +318,11 @@ function ReplayView({ replay }) {
       const frame = engine.displayFrame;
       if (progressRef.current) progressRef.current.style.width = `${rangeFraction(frame, range) * 100}%`;
       const text = formatReplayTime(frame - range.start);
+      const watching = matchesRef.current.find((m) => frame >= m.start && (m.end == null || frame < m.end))?.id ?? null;
+      if (watching !== lastMatch) {
+        lastMatch = watching;
+        setWatchingId(watching);
+      }
       if (text !== lastText) {
         lastText = text;
         setTimeText(text);
@@ -375,6 +403,14 @@ function ReplayView({ replay }) {
     }
   }, []);
 
+  const watchGoal = useCallback((matchId, goal) => {
+    selectMatch(matchId);
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.seek(goalLeadFrame(goal, engine.getRange()));
+    engine.play();
+  }, [selectMatch]);
+
   const exportMatch = useCallback((match) => {
     const engine = engineRef.current;
     const frames = matchRange(match);
@@ -435,6 +471,9 @@ function ReplayView({ replay }) {
         case "KeyM":
           if (!e.repeat) toggleMatches();
           break;
+        case "KeyC":
+          if (!e.repeat) toggleChatCollapsed();
+          break;
         case "KeyS":
           if (!e.repeat) toggleStats();
           break;
@@ -457,15 +496,36 @@ function ReplayView({ replay }) {
       if (renderer) saveZoom(renderer.onWheel(e));
     };
     const onContextMenu = (e) => e.preventDefault();
+    // A click on a player follows him; on him again or on the field, back to the ball.
+    const onClick = (e) => {
+      const renderer = rendererRef.current;
+      if (e.button !== 0 || !renderer?.mapToCanvas) return;
+      let picked = null;
+      let best = Infinity;
+      for (const p of engineRef.current?.state?.players ?? []) {
+        const disc = p.disc;
+        const at = disc && renderer.mapToCanvas(disc.pos.x, disc.pos.y);
+        const edge = at && renderer.mapToCanvas(disc.pos.x + disc.radius, disc.pos.y);
+        if (!edge) continue;
+        const distance = Math.hypot(at.x - e.offsetX, at.y - e.offsetY);
+        if (distance <= Math.hypot(edge.x - at.x, edge.y - at.y) + 6 && distance < best) {
+          best = distance;
+          picked = p.id;
+        }
+      }
+      setFollowId((prev) => (picked === prev ? null : picked));
+    };
     window.addEventListener("keydown", onKeyDown);
     canvas.addEventListener("wheel", onWheel);
     canvas.addEventListener("contextmenu", onContextMenu);
+    canvas.addEventListener("click", onClick);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       canvas.removeEventListener("wheel", onWheel);
       canvas.removeEventListener("contextmenu", onContextMenu);
+      canvas.removeEventListener("click", onClick);
     };
-  }, [togglePlay, seekBy, changeSpeed, stepFrame, jumpToGoal, toggleMatches, toggleStats, saveZoom]);
+  }, [togglePlay, seekBy, changeSpeed, stepFrame, jumpToGoal, toggleMatches, toggleStats, toggleChatCollapsed, saveZoom]);
 
   // Time bar: the tooltip tells the time under the pointer; pressing and dragging seeks as it moves.
   const pointerTarget = (e) => {
@@ -473,11 +533,21 @@ function ReplayView({ replay }) {
     const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
     return { x, frame: frameAtFraction(rect.width ? x / rect.width : 0, rangeRef.current) };
   };
+  // The goal whose marker is under the pointer, if any.
+  const goalAt = (x) => {
+    const width = timebarRef.current.getBoundingClientRect().width;
+    const range = rangeRef.current;
+    return goalsRef.current.find((goal) => goal.frame >= range.start && goal.frame <= range.end
+      && Math.abs(rangeFraction(goal.frame, range) * width - x) <= 5) ?? null;
+  };
   const showTimeTooltip = ({ x, frame }) => {
     const tooltip = tooltipRef.current;
     if (!tooltip) return;
-    tooltip.textContent = formatReplayTime(frame - rangeRef.current.start);
-    tooltip.style.left = `${x - tooltip.offsetWidth / 2}px`;
+    const goal = goalAt(x);
+    const time = formatReplayTime((goal?.frame ?? frame) - rangeRef.current.start);
+    tooltip.textContent = goal ? `${time} ${goalLabel(goal)}` : time;
+    const width = timebarRef.current.getBoundingClientRect().width;
+    tooltip.style.left = `${Math.max(0, Math.min(width - tooltip.offsetWidth, x - tooltip.offsetWidth / 2))}px`;
   };
   const onTimebarPointerDown = (e) => {
     if (e.button !== 0 || !engineRef.current) return;
@@ -487,7 +557,8 @@ function ReplayView({ replay }) {
     setScrubbing(true);
     const target = pointerTarget(e);
     showTimeTooltip(target);
-    seek(target.frame);
+    const goal = goalAt(target.x);
+    seek(goal ? goalLeadFrame(goal, rangeRef.current) : target.frame);
   };
   const onTimebarPointerMove = (e) => {
     const target = pointerTarget(e);
@@ -504,6 +575,9 @@ function ReplayView({ replay }) {
     .filter((goal) => goal.frame >= range.start && goal.frame <= range.end)
     .map((goal, i) => ({ key: i, className: goalMarkerClass(goal.team), left: `${rangeFraction(goal.frame, range) * 100}%` })),
   [goals, range]);
+
+    const matchStarts = selectedMatch ? [] : (index?.matches ?? []).filter((m) => m.start > 0);
+  const followed = followId != null ? players.find((p) => p.id === followId) : null;
 
   if (error) return <ReplayError message={error} onClose={leave} />;
 
@@ -544,7 +618,7 @@ function ReplayView({ replay }) {
         ) : null}
       </div>
 
-      <div tabIndex={-1} className={`bottom-section${chatClass}`} style={{ zIndex: 2, width: chatHud.free ? undefined : "50vw" }}>
+      <div tabIndex={-1} className={`bottom-section${chatClass}`} style={{ display: chatCollapsed ? "none" : undefined, zIndex: 2, width: chatHud.free ? undefined : "50vw" }}>
         <ChatBox
           session={session}
           onChatSubmit={noop}
@@ -557,6 +631,13 @@ function ReplayView({ replay }) {
         />
         <div className="bottom-spacer" />
       </div>
+
+      {followId != null ? (
+        <button className="replay-following" onClick={() => setFollowId(null)}>
+          {t("Following {name}", { name: followed?.name ?? "" })}
+          <span>{t("Stop following")}</span>
+        </button>
+      ) : null}
 
       <div className="buttons" style={{ zIndex: 2 }}>
         <button data-hook="menu" disabled={!gameStarted} onClick={() => setShowRoomView((prev) => !prev)}>
@@ -571,7 +652,9 @@ function ReplayView({ replay }) {
           index={index}
           totalFrames={totalFrames}
           selectedId={selectedMatch?.id ?? null}
+          watchingId={watchingId}
           onSelect={selectMatch}
+          onGoal={watchGoal}
           onExport={exportMatch}
           onStats={openStats}
           exportError={exportError}
@@ -609,7 +692,7 @@ function ReplayView({ replay }) {
         <button data-hook="spdup" onClick={() => changeSpeed(1)} disabled={speedIndex === SPEEDS.length - 1}>
           +<span className="tooltip">{t("Faster")} [Up]</span>
         </button>
-        <div data-hook="time">{timeText}</div>
+        <div data-hook="time">{timeText} / {formatReplayTime(range.end - range.start)}</div>
         <div
           className={`timebar${scrubbing ? " dragging" : ""}`}
           data-hook="timebar"
@@ -622,11 +705,18 @@ function ReplayView({ replay }) {
           <div className="barbg">
             <div className="bar" data-hook="progbar" ref={progressRef} />
           </div>
+          {matchStarts.map((m) => (
+            <div key={`match${m.id}`} className="match-start" style={{ left: `${rangeFraction(m.start, range) * 100}%` }} />
+          ))}
           {goalMarkers.map(({ key, className, left }) => (
             <div key={key} className={className} style={{ left }} />
           ))}
           <div className="timetooltip" data-hook="timetooltip" ref={tooltipRef} />
         </div>
+        <button data-hook="chat" className={chatCollapsed ? "" : "active"} onClick={toggleChatCollapsed}>
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M1 2h14v9H7l-4 4v-4H1z" /></svg>
+          <span className="tooltip">{chatCollapsed ? t("Show chat") : t("Hide chat")} [C]</span>
+        </button>
         <button data-hook="matches" className={showMatches ? "active" : ""} onClick={toggleMatches}>
           <i className="icon-award" />
           <span className="label">{selectedMatch ? t("Match {n}", { n: selectedMatch.id }) : t("Matches")}</span>

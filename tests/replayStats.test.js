@@ -661,3 +661,32 @@ test('the field, heatmaps and shot maps are drawn where the normalized coordinat
   }
   assert.ok(ctx.calls > 20);
 });
+
+test('the engine names who scored each goal', () => {
+  const events = scene(({ join, start, place, ball, input }) => {
+    join(0, 1, 'Ana', 1);
+    join(0, 2, 'Beto', 2);
+    start(5);
+    place(6, 1, 180, 20);
+    place(6, 2, 300, 150);
+    ball(6, 206, 20);
+    input(7, 1, KICK | RIGHT);
+    input(20, 1, 0);
+  });
+  const base = Room.sandbox({}, MANUAL_LOOP);
+  base.setSimulationSpeed(0);
+  const data = new Replay.ReplayData();
+  data.roomData = base.takeSnapshot();
+  base.destroy();
+  data.events = events;
+  data.totalFrames = 300;
+  let task = null;
+  const engine = createReplayEngine(API, Replay.writeAll(data), {
+    scheduler: { schedule: (fn) => { task = fn; }, close: () => {} },
+  });
+  while (!engine.getIndex().done) task();
+  const [goal] = engine.getIndex().goals;
+  assert.equal(goal.scorer, 'Ana');
+  assert.equal(goal.ownGoal, false);
+  engine.destroy();
+});

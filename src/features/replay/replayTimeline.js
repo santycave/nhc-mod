@@ -51,3 +51,8 @@ export function goalJumpTarget(goals, frame, direction, { start, end }) {
   }
   return null;
 }
+
+// Where watching a goal starts: a little before it, inside the range.
+export function goalLeadFrame(goal, { start }) {
+  return Math.max(start, goal.frame - GOAL_LEAD_FRAMES);
+}

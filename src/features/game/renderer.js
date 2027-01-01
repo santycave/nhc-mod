@@ -1405,7 +1405,7 @@ export default function(API, params){
     var topPadding = geo.topPadding, bottomPadding = geo.bottomPadding;
     if (thisRenderer.followMode){
       var x, y, pos;
-      if (followDisc && stadium.cameraFollow==1){
+      if (followDisc && (stadium.cameraFollow==1 || thisRenderer.forceFollow)){
         pos = followDisc.pos; // player's position
         x = pos.x;
         y = pos.y-(bottomPadding-topPadding)/2;
@@ -1602,7 +1602,7 @@ export default function(API, params){
       if (avatarText.visible !== avatarVisible) avatarText.visible = avatarVisible;
       if (avatarMask.visible !== avatarVisible) avatarMask.visible = avatarVisible;
 
-      if (!currentPlayerDistinction || player.id !== followPlayerId) {
+      if (!currentPlayerDistinction || thisRenderer.forceFollow || player.id !== followPlayerId) {
         const nameStr = showPlayerIds ? `[${player.id}] ${player.name}` : player.name;
         const textCache = discInfo.textCache || (discInfo.textCache = {});
         if (textCache.name !== nameStr || radiusChanged) {

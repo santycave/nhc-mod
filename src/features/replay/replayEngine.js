@@ -376,9 +376,16 @@ export function createReplayEngine(API, bytes, options = {}) {
 
   // ---- Analysis loop ----
   const indexStep = () => {
+    const goalCount = goals.length;
     indexCursor.advance();
     checkGame();
     feedStats("frame", indexCursor.frame, indexCursor.room.state);
+    if (goals.length > goalCount && statsOn) {
+      const goal = goals[goals.length - 1];
+      const info = stats.lastGoal?.(indexCursor.frame);
+      if (info) Object.assign(goal, { scorer: info.scorer, ownGoal: info.ownGoal });
+      changed = true;
+    }
     if (indexCursor.frame % interval === 0) addKeyframe();
   };
 

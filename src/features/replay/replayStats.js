@@ -635,6 +635,14 @@ export function createStatsCollector({ trace = null } = {}) {
   function scoreGoal(m, team, frame) {
     const pos = m.possession;
     const holder = pos.entry;
+    // Who the replay player names for this goal.
+    const deflected = pos.fromShot && pos.fromShot.defender === holder && frame - pos.start <= GOAL_AFTER_SAVE_FRAMES
+      && pos.fromShot.team === team;
+    m.lastGoal = !holder ? null : {
+      frame,
+      scorer: holder.team !== team && deflected ? pos.fromShot.entry.rec.name : holder.rec.name,
+      ownGoal: holder.team !== team && !deflected,
+    };
     if (holder && holder.team === team) {
       const release = pos.release.valid ? pos.release : null;
       let shot = release?.shot ?? null;
@@ -717,6 +725,9 @@ export function createStatsCollector({ trace = null } = {}) {
     goal(team) {
       if (current) pendingGoal = team;
     },
+
+    // The goal scored at `frameNo`, if any: { frame, scorer, ownGoal }.
+    lastGoal: (frameNo) => (current?.lastGoal?.frame === frameNo ? current.lastGoal : null),
 
     // One analyzed frame: the room after it was simulated and its events applied.
     frame(frameNo, state) {

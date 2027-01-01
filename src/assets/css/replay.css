@@ -160,6 +160,76 @@
     flex: 1
 }
 
+/* The chat has no input in a replay */
+.replayer .chatbox-view .input {
+    display: none
+}
+
+.replay-controls-view [data-hook=time] {
+    white-space: nowrap
+}
+
+.replayer .replay-controls-view .timebar .marker {
+    width: 4px;
+    height: 16px;
+    margin-left: -2px;
+    border-radius: 2px
+}
+
+.replay-controls-view .timebar .match-start {
+    position: absolute;
+    top: 11px;
+    bottom: 11px;
+    width: 1px;
+    background-color: var(--timebar-marker)
+}
+
+.replayer .replay-controls-view .timebar .timetooltip {
+    width: auto;
+    padding: 0 8px;
+    white-space: nowrap;
+    top: -24px
+}
+
+.replay-matches-view .list>.elem.watching {
+    box-shadow: inset 3px 0 0 var(--btn-primary-hover)
+}
+
+.replay-matches-view .elem>.goal-list {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px
+}
+
+.dialog.replay-matches-view .goal-list button {
+    margin: 0;
+    padding: 0 6px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    line-height: 20px
+}
+
+.replay-matches-view .hint {
+    margin: 4px 0;
+    font-size: 12px;
+    color: var(--text-secondary)
+}
+
+.replay-following {
+    position: absolute;
+    top: 45px;
+    left: 10px;
+    z-index: 2
+}
+
+.replay-following span {
+    margin-left: 8px;
+    opacity: .7
+}
+
 /* Narrow screens (phones): frame steps stay on the keyboard, the matches button keeps its icon */
 @media (max-width: 760px) {
     .replay-controls-view .frame-step {
@@ -169,4 +239,18 @@
     .replay-controls-view button .label {
         display: none
     }
+}
+
+.replayer .replay-following {
+    position: absolute;
+    top: 45px;
+    left: 10px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 5px;
+    font: inherit;
+    font-weight: 700;
+    color: var(--text-primary);
+    background-color: var(--bg-primary);
+    cursor: pointer
 }
