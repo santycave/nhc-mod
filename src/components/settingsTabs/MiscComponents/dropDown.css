@@ -1,88 +1,91 @@
+/* The country and language selectors (DropDown.jsx), in the theme's colors. */
 .dropDown {
-  position: relative;
-  min-height: 30px;
-  padding: 0 10px;
-  background-color: #1847c7;
-  color: white;
-  border-radius: 6px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  font-size: 14px;
-  user-select: none;
-  transition: background 0.2s;
-  width: 200px;
+    position: relative;
+    box-sizing: border-box;
+    width: 240px;
+    min-height: 30px;
+    margin-top: 4px;
+    padding: 0 30px 0 10px;
+    display: flex;
+    align-items: center;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--bg-selected);
+    border-radius: var(--theme-radius, 5px);
+    color: var(--text-primary);
+    font-size: 14px;
+    cursor: pointer;
+    user-select: none;
 }
 
-.dropDown:hover {
-  background-color: #0f357a;
+/* The arrow */
+.dropDown::after {
+    content: "";
+    position: absolute;
+    right: 11px;
+    top: 11px;
+    border: 4px solid transparent;
+    border-top-color: currentColor;
+    opacity: .7;
 }
 
-.dropDownContents {
-  display: flex;
-  align-items: center;
+.dropDown:hover,
+.dropDown:has(> .dropDownPopup[style*="visible"]) {
+    border-color: var(--border-accent);
 }
 
 .dropDownPopup {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: 100%;
-  max-height: 180px;
-  overflow-y: auto;
-  background-color: #2492ad98;
-  border: 1px solid #333;
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-  padding: 4px 0;
-  z-index: 10000;
-  visibility: hidden;
-  transition: opacity 0.2s ease, visibility 0s 0.2s;
-  display: flex;
-  flex-direction: column;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: -1px;
+    width: calc(100% + 2px);
+    box-sizing: border-box;
+    max-height: 232px;
+    overflow-y: auto;
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+    /* Opaque: what is under the list must not show through. */
+    background-color: var(--bg-primary);
+    border: 1px solid var(--bg-selected);
+    border-radius: var(--theme-radius, 5px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .6);
+    z-index: 10000;
+    visibility: hidden;
 }
 
-.dropDownPopup.visible {
-  visibility: visible;
-  opacity: 1;
-  transition: opacity 0.2s ease;
+.dropDownContents .elem,
+.dropDownPopup .elem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.dropDown .flagico {
+    flex: 0 0 16px;
 }
 
 .dropDownPopup .elem {
-  display: flex;
-  align-items: center;
-  padding: 18px 12px;
-  line-height: 22px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  transition: background 0.15s;
-  font-size: 14px;
+    flex: 0 0 28px;
+    padding: 0 8px;
+    border-radius: 3px;
+    overflow: hidden;
 }
 
 .dropDownPopup .elem:hover {
-  background-color: #577788;
+    background-color: var(--bg-hover);
 }
 
 .dropDownPopup .elem.selected {
-  background-color: #5a96bb;
+    background-color: color-mix(in srgb, var(--border-accent) 30%, var(--bg-primary));
 }
 
 .dropDownPopup::-webkit-scrollbar {
-  width: 6px;
-}
-
-.dropDownPopup::-webkit-scrollbar-track {
-  background: #222;
-  border-radius: 3px;
+    width: 6px;
 }
 
 .dropDownPopup::-webkit-scrollbar-thumb {
-  background: #555;
-  border-radius: 3px;
-}
-
-.dropDownPopup::-webkit-scrollbar-thumb:hover {
-  background: #777;
+    background: var(--scrollbar-thumb);
+    border-radius: 3px;
 }
