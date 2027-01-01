@@ -162,6 +162,30 @@ export function kitFromTeamColors(teamColors) {
   };
 }
 
+// The color each team wears in a room that sets none (renderer.js: defaultTeamColors).
+const DEFAULT_STRIPE = { 1: "E56E56", 2: "5689E5" };
+const isDark = (hex) => {
+  const n = colorToNumber(hex);
+  return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 0xff) + 0.0722 * (n & 0xff) < 50;
+};
+
+// How the scoreboard paints a team's square with its kit, from room.state.teamColors[teamId]; null
+// for the game's default color, which is left to the theme.
+export function scoreboardKit(teamColors, teamId) {
+  const kit = kitFromTeamColors(teamColors);
+  if (!kit) return null;
+  const { stripes, angle } = kit;
+  if (stripes.length === 1 && stripes[0] === DEFAULT_STRIPE[teamId]) return null;
+  const at = (i) => `${+((100 * i) / stripes.length).toFixed(2)}%`;
+  const bands = stripes.map((color, i) => `#${color} ${at(i)} ${at(i + 1)}`);
+  return {
+    color: `#${stripes[0]}`,
+    // The game's stripes run left to right at angle 0, which is 90deg for CSS.
+    image: `linear-gradient(${(90 + angle) % 360}deg, ${bands.join(", ")})`,
+    dark: stripes.every(isDark),
+  };
+}
+
 // A kits file: { format: "nhc-kits", version: 1, kits: [{ name, angle, text, stripes }] }.
 export function exportKitsJson(kits) {
   return JSON.stringify({

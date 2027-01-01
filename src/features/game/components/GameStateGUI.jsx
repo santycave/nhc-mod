@@ -3,6 +3,7 @@ import { t, useT } from "../../../i18n/index.js";
 import { usePlayerData } from "../../../hooks/usePlayerData.jsx";
 import { hudBarPlacement } from "../hudLayout.js";
 import { useHudLayout } from "../hudPreview.js";
+import { scoreboardKit } from "../../kits/kits.js";
 import "../../../assets/css/hud.css";
 
 const noElementProps = () => undefined;
@@ -14,7 +15,7 @@ const classes = (...names) => names.filter(Boolean).join(" ");
 // their data-hud-part.
 // The timer's className must not change once mounted: GameStateGUI toggles "time-warn" and
 // "blink" on it.
-export function HudBar({ hud, red, blue, overtime, m1, m2, s1, s2, timerRef, elementProps = noElementProps }) {
+export function HudBar({ hud, red, blue, kits, overtime, m1, m2, s1, s2, timerRef, elementProps = noElementProps }) {
   const anchorRef = useRef(null);
   const placement = useMemo(() => hudBarPlacement(hud), [hud]);
   const { grouped, parts } = placement;
@@ -27,13 +28,25 @@ export function HudBar({ hud, red, blue, overtime, m1, m2, s1, s2, timerRef, ele
     return () => container.classList.remove("hud-free");
   }, [placement.free]);
 
+  // A team's square, painted with its kit (scoreboardKit) when the room gives it one.
+  const teamIcon = (side) => {
+    const kit = kits?.[side];
+    return (
+      <div
+        className={classes("teamicon", side, kit?.dark && "kit-dark")}
+        style={kit ? { [`--team-${side}`]: kit.color, "--kit-stripes": kit.image } : undefined}
+        data-kit={kit ? "" : undefined}
+      />
+    );
+  };
+
   const score = (
     <>
-      <div className="teamicon red" />
+      {teamIcon("red")}
       <div className="score">{red}</div>
       <div className="-">-</div>
       <div className="score">{blue}</div>
-      <div className="teamicon blue" />
+      {teamIcon("blue")}
     </>
   );
   const overtimeOn = overtime && parts.overtime.visible;
@@ -117,6 +130,23 @@ export default function GameStateGUI({ roomRef, layout }) {
   const [s1, setS1] = useState("0");
   const [s2, setS2] = useState("0");
   const timerView = useRef(null);
+  const [kits, setKits] = useState({});
+  // With team colors off (Settings > Game view) the players show the default ones: so does this.
+  const showKits = player.renderer?.showTeamColors !== false;
+
+  // Polled like the score: it also follows /colors during a match, and the seeking of a replay.
+  useEffect(() => {
+    let last = "";
+    const sync = () => {
+      const colors = showKits ? roomRef.current?.state?.teamColors : null;
+      const next = { red: scoreboardKit(colors?.[1], 1), blue: scoreboardKit(colors?.[2], 2) };
+      const key = JSON.stringify(next);
+      if (key !== last) { last = key; setKits(next); }
+    };
+    sync();
+    const interval = setInterval(sync, 500);
+    return () => clearInterval(interval);
+  }, [roomRef, showKits]);
 
   useEffect(() => {
     // We poll gameState to avoid binding re-renders to the 60fps renderer
@@ -168,6 +198,7 @@ export default function GameStateGUI({ roomRef, layout }) {
       hud={hud}
       red={roomScore.red}
       blue={roomScore.blue}
+      kits={kits}
       overtime={overtime}
       m1={m1}
       m2={m2}

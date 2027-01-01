@@ -18,7 +18,7 @@ import {
   normalizeSavedKits,
   parseColorsCommand,
   parseCommandColor,
-  sameColors,
+  sameColors, scoreboardKit,
 } from '../src/features/kits/kits.js';
 
 // What node-haxball does with room.setTeamColors(teamId, angle, text, ...stripes) (TeamColors "SD"):
@@ -189,4 +189,23 @@ test('kits files round trip and bad files are refused', () => {
   assert.deepEqual(importKitsJson('42'), { ok: false, error: 'format' });
   assert.deepEqual(importKitsJson('{"theme": true}'), { ok: false, error: 'format' });
   assert.deepEqual(importKitsJson('{"kits": [{"stripes": []}]}'), { ok: false, error: 'empty' });
+});
+
+test('scoreboardKit: the default colors are left to the theme', () => {
+  assert.equal(scoreboardKit({ angle: 0, text: 0xffffff, inner: [0xe56e56] }, 1), null);
+  assert.equal(scoreboardKit({ angle: 0, text: 0xffffff, inner: [0x5689e5] }, 2), null);
+  assert.equal(scoreboardKit(undefined, 1), null);
+  assert.equal(scoreboardKit({ angle: 0, inner: [] }, 1), null);
+  // The other team's default is a kit like any other.
+  assert.equal(scoreboardKit({ angle: 0, inner: [0x5689e5] }, 1).color, '#5689E5');
+});
+
+test('scoreboardKit: stripes, their angle and dark kits', () => {
+  assert.deepEqual(scoreboardKit({ angle: 64, inner: [0xffffff, 0x000000, 0xffffff] }, 1), {
+    color: '#FFFFFF',
+    image: 'linear-gradient(180deg, #FFFFFF 0% 33.33%, #000000 33.33% 66.67%, #FFFFFF 66.67% 100%)',
+    dark: false,
+  });
+  const black = scoreboardKit({ angle: 0, inner: [0x000000] }, 2);
+  assert.equal(black.dark, true);
 });
