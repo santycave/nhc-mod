@@ -3,7 +3,7 @@
   "domain": "abflfpjgieknlicohhokcapmiabamimo",
   "main": "main.js",
   "private": true,
-  "version": "2.3.5",
+  "version": "2.4.0",
   "manifestUrl": "https://github.com/santycave/cvapp/releases/download/latest/manifest.json",
   "packages": {
     "win": {
