@@ -4100,14 +4100,18 @@ a:hover {
 /* Google's reCAPTCHA, drawn in a frame on www.haxball.com (Recaptcha.jsx) */
 .recaptcha-holder {
     width: 100%;
+    height: 80px;
+    overflow: hidden;
+}
+
+.recaptcha-holder.challenge-open {
     height: 580px;
     max-height: calc(100vh - 160px);
-    overflow: hidden;
 }
 
 .recaptcha-frame {
     width: 100%;
-    height: 100%;
+    height: min(580px, calc(100vh - 160px));
     border: 0;
     background: transparent;
 }

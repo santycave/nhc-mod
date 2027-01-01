@@ -14,6 +14,7 @@ export default function Recaptcha({ onSuccess, onCancel, onClose, onSkip, roomDa
   const [sitekey, setSitekey] = useState(null);
   const [status, setStatus] = useState("loading"); // loading | ready | checking | error
   const [error, setError] = useState(null);
+  const [challengeOpen, setChallengeOpen] = useState(false);
   const holderRef = useRef(null);
   const widgetRef = useRef(null); // { win, id }
   const doneRef = useRef(false);
@@ -47,6 +48,7 @@ export default function Recaptcha({ onSuccess, onCancel, onClose, onSkip, roomDa
   useEffect(() => {
     if (!sitekey) return;
     let alive = true;
+    let observer = null;
     const iframe = document.createElement("iframe");
     // NW.js: let the app reach into the frame (it is on another site) and ignore X-Frame-Options.
     iframe.setAttribute("nwdisable", "");
@@ -89,6 +91,13 @@ export default function Recaptcha({ onSuccess, onCancel, onClose, onSkip, roomDa
       const box = doc.createElement("div");
       box.style.cssText = "width:304px;margin:0 auto";
       doc.body.appendChild(box);
+      // Google adds the image challenge to this page, hidden until it is needed.
+      const checkChallenge = () => {
+        const challenge = doc.querySelector('iframe[src*="/bframe"]');
+        setChallengeOpen(!!challenge && win.getComputedStyle(challenge).visibility !== "hidden");
+      };
+      observer = new win.MutationObserver(checkChallenge);
+      observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
       win.__hbRecaptchaLoaded = () => {
         if (!alive) return;
         const id = win.grecaptcha.render(box, {
@@ -120,6 +129,8 @@ export default function Recaptcha({ onSuccess, onCancel, onClose, onSkip, roomDa
 
     return () => {
       alive = false;
+      observer?.disconnect();
+      setChallengeOpen(false);
       iframe.remove();
       widgetRef.current = null;
     };
@@ -147,8 +158,8 @@ export default function Recaptcha({ onSuccess, onCancel, onClose, onSkip, roomDa
   return (
     <div className="dialog recaptcha-dialog">
       <h1>{roomId != null ? t("Captcha to join the room") : t("Captcha to create the room")}</h1>
-      {/* Fixed size: Google sizes the image challenge to the frame when it opens. */}
-      <div ref={holderRef} className="recaptcha-holder" />
+      {/* The frame keeps its size (Google fits the image challenge to it); only the part shown grows. */}
+      <div ref={holderRef} className={`recaptcha-holder${challengeOpen ? " challenge-open" : ""}`} />
       {status === "loading" && <p>{t("Loading the captcha...")}</p>}
       {status === "checking" && <p>{t("Checking...")}</p>}
       {status === "error" && <p className="recaptcha-error">{error}</p>}
