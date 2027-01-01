@@ -65,6 +65,7 @@ export default function CreateRoom() {
   const [lonText, setLonText] = useState(() => formatCoordinate(saved.geo.lon ?? player.geo?.lon));
   const [flag, setFlag] = useState(saved.geo.flag || player.geo?.flag || "");
   const [token, setToken] = useState("");
+  const [useOwnToken, setUseOwnToken] = useState(false); // shows the token field
   const [script, setScript] = useState(saved.script);
   const [scriptError, setScriptError] = useState(null); // { message, line }
   const [checked, setChecked] = useState(false); // tried to create: show what is missing too
@@ -174,7 +175,7 @@ export default function CreateRoom() {
       maxPlayers: maxPl,
       showInRoomList,
       geo: geoMode === "custom" ? { lat: lat.value, lon: lon.value, flag } : null,
-      token: token.trim(),
+      token: useOwnToken ? token.trim() : "",
       playerName: player.name,
     };
   };
@@ -329,6 +330,7 @@ export default function CreateRoom() {
   if (roomCreated) return <Game roomRef={roomRef} roomInfo={roomInfo} />;
 
   const flagName = countries.find((c) => c.abbr === flag)?.name;
+  const autoCountry = countries.find((c) => c.abbr === player.geo?.flag)?.name;
   return (
     <div className="create-room-view">
       <Popup PopupComponent={popup?.component} popupComponentProps={{ ...popup?.props }} closePopup={closePopup} />
@@ -368,32 +370,20 @@ export default function CreateRoom() {
                 />
               </div>
               <div className="label-input">
-                <label htmlFor="create-room-token">
-                  {t("Token:")} <a href="https://www.haxball.com/headlesstoken" onClick={openExternal('https://www.haxball.com/headlesstoken')}>{t("get")}</a>
-                </label>
-                <input id="create-room-token" value={token} placeholder={t("Optional")} onChange={(e) => setToken(e.target.value)} />
-              </div>
-              <p className="create-room-hint">{t("Without a token, Haxball's captcha opens when you create the room.")}</p>
-              <div className="label-input">
                 <label htmlFor="create-room-max">{t("Max players:")}</label>
                 <select id="create-room-max" value={maxPl} onChange={(e) => setMaxPl(Number(e.target.value))}>
                   {PLAYER_COUNTS.map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </div>
-              <div className="create-room-choice">
-                <button type="button" className={geoMode === "auto" ? "active" : ""} onClick={() => setGeoMode("auto")}>{t("Automatic")}</button>
-                <button type="button" className={geoMode === "custom" ? "active" : ""} onClick={chooseCustomGeo}>{t("Custom")}</button>
+              <div className="label-input create-room-flag">
+                <label htmlFor="create-room-location">{t("Location:")}</label>
+                {geoMode === "auto" && player.geo && <span className={`flagico f-${player.geo.flag}`} />}
+                <select id="create-room-location" value={geoMode} onChange={(e) => e.target.value === "custom" ? chooseCustomGeo() : setGeoMode("auto")}>
+                  <option value="auto">{autoCountry ? `${t("Automatic")} (${autoCountry})` : t("Automatic")}</option>
+                  <option value="custom">{t("Custom")}</option>
+                </select>
               </div>
-              {geoMode === "auto" ? (
-                <p className="create-room-hint create-room-auto-geo">
-                  {player.geo ? (
-                    <>
-                      <span className={`flagico f-${player.geo.flag}`} />
-                      {t("Where you are: {lat}, {lon}", { lat: formatCoordinate(player.geo.lat), lon: formatCoordinate(player.geo.lon) })}
-                    </>
-                  ) : t("Where you are, as Haxball locates you.")}
-                </p>
-              ) : (
+              {geoMode === "custom" && (
                 <>
                   <div className="create-room-geo">
                     <div className={`label-input${latError ? " invalid" : ""}`}>
@@ -427,6 +417,20 @@ export default function CreateRoom() {
                 defaultValue={true}
                 onChange={setShowInRoomList}
               />
+              <Toggle
+                title={t("Use a token")}
+                value={useOwnToken}
+                defaultValue={false}
+                onChange={setUseOwnToken}
+              />
+              {useOwnToken && (
+                <div className="label-input">
+                  <label htmlFor="create-room-token">
+                    {t("Token:")} <a href="https://www.haxball.com/headlesstoken" onClick={openExternal('https://www.haxball.com/headlesstoken')}>{t("get")}</a>
+                  </label>
+                  <input id="create-room-token" value={token} placeholder={t("Paste it here")} onChange={(e) => setToken(e.target.value)} />
+                </div>
+              )}
             </fieldset>
 
             <Toggle
