@@ -47,6 +47,9 @@ const OLD_TAB_NAMES = { video: "display", input: "controls", misc: "account", th
 // The section shown last: the settings open there again while the app runs.
 let lastSection = "account";
 
+// Sections that change how the field is drawn: they also apply to a view that is not a room.
+const VIEW_SECTIONS = ["display", "gameView", "hudChat"];
+
 // A section that fails to render shows the error instead of taking the whole app down.
 class SectionBoundary extends Component {
   constructor(props) {
@@ -69,8 +72,9 @@ class SectionBoundary extends Component {
   }
 }
 
+// viewRef: { renderer } of a view that draws a game without being in a room (a replay).
 // initialSection: a section id to open (also the old tab names: "video", "input", "misc", "theme").
-function SettingsPopup({onClose, setCloseGuard, roomRef, initialSection /*PlayerDataProvider*/}) {
+function SettingsPopup({onClose, setCloseGuard, roomRef, viewRef, initialSection /*PlayerDataProvider*/}) {
   useT();
   const { player, setPlayerField } = usePlayerData();
   const setPlayerFieldCb = useCallback((field, value) => {
@@ -123,7 +127,8 @@ function SettingsPopup({onClose, setCloseGuard, roomRef, initialSection /*Player
   };
 
   const renderContent = () => {
-    const props = { player, setPlayerField: setPlayerFieldCb, roomRef };
+    const target = roomRef ?? (VIEW_SECTIONS.includes(activeTab) ? viewRef : undefined);
+    const props = { player, setPlayerField: setPlayerFieldCb, roomRef: target };
     switch (activeTab) {
       case "account": return <AccountContent {...props} />;
       case "kits": return <KitsContent {...props} />;

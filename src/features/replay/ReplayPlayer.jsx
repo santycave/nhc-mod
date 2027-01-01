@@ -16,6 +16,12 @@ import {
   FRAMES_PER_SECOND, formatReplayTime, frameAtFraction, goalJumpTarget, goalMarkerClass, goalsFromMarkers,
   matchRange, rangeFraction,
 } from "./replayTimeline.js";
+import Popup from "../../components/Popup.jsx";
+import SettingsPopup from "../../components/SettingsPopup.jsx";
+import { resolveHudLayout } from "../game/hudLayout.js";
+import { getHudPreview, subscribeHudPreview } from "../game/hudPreview.js";
+import { effectiveFpsLimit } from "../../utils/refreshRate.js";
+import { useMonitorRefreshRate } from "../../hooks/useMonitorRefreshRate.js";
 import ReplayMatches from "./ReplayMatches.jsx";
 import ReplayStats, { StatsIcon } from "./ReplayStats.jsx";
 import { t, useT } from "../../i18n/index.js";
@@ -64,6 +70,9 @@ function ReplayView({ replay }) {
 
   const engineRef = useRef(null);
   const rendererRef = useRef(null);
+  // The renderer, as the Settings take it to apply changes right away.
+  const viewRef = useRef({ renderer: null });
+  const settingsOpenRef = useRef(false);
   const canvasRef = useRef(null);
   const chatInputRef = useRef(null);
   const progressRef = useRef(null);
@@ -93,6 +102,8 @@ function ReplayView({ replay }) {
   const [showMatches, setShowMatches] = useState(false);
   const [exportError, setExportError] = useState(null);
   const [scrubbing, setScrubbing] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [rendererObj, setRendererObj] = useState(null);
   // The statistics dialog, open on a match (or on the whole replay: matchId null).
   const [statsOpen, setStatsOpen] = useState(null); // { matchId } | null
 
@@ -206,6 +217,8 @@ function ReplayView({ replay }) {
         renderer.extrapolation = 0; // nothing to predict: the replay holds every frame
         renderer.initialize();
         rendererRef.current = renderer;
+        viewRef.current.renderer = renderer;
+        setRendererObj(renderer);
       })
       .catch((err) => console.error("Renderer init error:", err));
 
@@ -215,10 +228,34 @@ function ReplayView({ replay }) {
       cancelled = true;
       rendererRef.current?.finalize();
       rendererRef.current = null;
+      viewRef.current.renderer = null;
       engineRef.current = null;
       created.destroy();
     };
   }, [API, replay, session, syncRoomInfo]);
+
+  // FPS limit and HUD layout follow the Settings while the replay is open, as in a game.
+  const { hz: monitorHz } = useMonitorRefreshRate();
+  const { fpsLimit, targetFPS, showFPS, showInputLag, showNetGraph, showPacketLoss } = player.renderer;
+  useEffect(() => {
+    if (rendererObj) rendererObj.targetFPS = effectiveFpsLimit({ fpsLimit, targetFPS }, monitorHz);
+  }, [rendererObj, fpsLimit, targetFPS, monitorHz]);
+  useEffect(() => {
+    if (!rendererObj?.setHudLayout) return;
+    const saved = resolveHudLayout(player.hud, { showFPS, showInputLag, showNetGraph, showPacketLoss });
+    const apply = () => rendererObj.setHudLayout(getHudPreview() ?? saved);
+    apply();
+    return subscribeHudPreview(apply);
+  }, [rendererObj, player.hud, showFPS, showInputLag, showNetGraph, showPacketLoss]);
+
+  const openSettings = useCallback(() => {
+    settingsOpenRef.current = true;
+    setShowSettings(true);
+  }, []);
+  const closeSettings = useCallback(() => {
+    settingsOpenRef.current = false;
+    setShowSettings(false);
+  }, []);
 
   // Room view, player list and limits follow the replay's events.
   useEffect(() => {
@@ -357,7 +394,7 @@ function ReplayView({ replay }) {
     const canvas = canvasRef.current;
     const onKeyDown = (e) => {
       const engine = engineRef.current;
-      if (!engine || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName)) return;
+      if (!engine || settingsOpenRef.current || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target?.tagName)) return;
       switch (e.code) {
         case "Space":
           e.preventDefault();
@@ -525,7 +562,9 @@ function ReplayView({ replay }) {
         <button data-hook="menu" disabled={!gameStarted} onClick={() => setShowRoomView((prev) => !prev)}>
           <i className="icon-menu" />{t("Menu")}<span className="tooltip">{t("Toggle room view")} [Escape]</span>
         </button>
+        <button data-hook="settings" onClick={openSettings}><i className="icon-cog" /></button>
       </div>
+      <Popup PopupComponent={showSettings ? SettingsPopup : null} closePopup={closeSettings} popupComponentProps={{ viewRef: viewRef.current }} />
 
       {showMatches && engine ? (
         <ReplayMatches
