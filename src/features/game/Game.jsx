@@ -450,7 +450,7 @@ export default function Game({ roomRef, usingCustomAPI, roomInfo }) {
     ctx.clearRect(0, 0, width, height);
     overlayDirtyRef.current = true;
     const renderer = roomRef.current?.renderer;
-    const toScreen = (x, y) => renderer?.mapToCanvas?.(x, y) ?? null;
+    const toScreen = (x, y, z) => renderer?.mapToCanvas?.(x, y, z) ?? null;
     const origin = toScreen(0, 0), unit = toScreen(1, 0);
     drawOverlays({
       ctx,

@@ -151,6 +151,21 @@ room part, as `onTeamGoal`, `onGameStart`, `onStadiumChange`... See
 | `app.getMyAvatar()` | A promise of the avatar the player picked in Settings → Misc, as a `Blob` (a picture or a GIF; its `type` is the image type), or `null` if there is none. *(v3)* |
 | `app.setPlayerAvatar(playerId, source)` | Draws `source` on that player's disc in the current room, the way the player's own avatar is drawn (GIFs animate, the picture is cropped to the disc). `source` is a URL (`https:`, `http:`, `data:image/`, `blob:`), a `Blob` or bytes; `null` removes it. It is removed when that player leaves, when you leave the room and when the plugin stops. Your own disc always shows the avatar picked in Settings, and a player keeps the picture of the first plugin that gave one. *(v3)* |
 
+### 3D
+
+Visual only and on this screen only: the physics stays 2D.
+
+- `app.setView3D({ tilt })` tilts the field (`tilt`: 0-45 degrees) and keeps discs on their real spot; `app.setView3D(null)` goes back to 2D. Stopping the plugin does it too.
+- `app.add3D(draw)` calls `draw(scene)` on every frame while the view is tilted. Returns a function that removes it.
+- `scene`: `{ state, stadium, discs, vertices, dt, tilt, squarePlayers, view, onScreen, shape, stamp }`.
+- `scene.shape(x, y, { order, top })` starts a drawing sorted in depth by the floor point `(x, y)`: `order < 1` goes under a disc's face there, `order >= 1` over it, `top` over every disc. The ball is drawn under every disc and shape; `ball` puts a shape on the ball's layer (`order >= 1` over the ball) and `ground` under it (floor shadows). It has `line(points, { color, width, alpha })`, `lines(listOfPoints, style)` (one stroke for all of them), `polygon(points, { color, alpha })` and `circle(x, y, z, radius, { color, alpha })`. Points are `[x, y, z]` in map units, `z` upwards; colors are numbers.
+- `scene.shape(x, y, { key, version })` keeps the drawing between frames and returns `null` while `version` does not change; call it on every frame that the shape should be visible. `scene.view` is a string that changes when the projection does.
+- `scene.stamp(x, y, key, version, options)` is for things that move: points are relative to `(x, y)`, it is drawn only when `version` changes (returns `null` otherwise) and moved on every frame. Keys are shared by all plugins, so prefix them with the plugin's name, and do not use one key for both `shape` and `stamp`.
+- `scene.onScreen(x, y, radius)` is false when that circle of the floor is out of view.
+- In overlays, `toScreen(x, y, z)` follows the 3D view. Overlays are drawn over everything: use `add3D` for things that discs must be able to cover.
+
+`examples/View3D.js` has 3D goals with a net the ball and players push, and disc thickness.
+
 ### Overlay frames
 
 `draw({ ctx, width, height, room, state, toScreen, scale, paused })`:
@@ -214,7 +229,7 @@ app.setDiscTexture(0, (ctx, { size, dt, disc }) => {
 | `app.stats` | `{ fps, inputLag, ping, maxPing }` of the current room, as the stats box shows them (ms; `null` until measured, and outside rooms). *(v2)* |
 | `app.gameCanvas` | The canvas the game is drawn on while in a room, or `null`. For plugins that place their own canvas over it: use `app.addOverlay` when a 2D canvas is enough. *(v2)* |
 | `app.name` | The plugin's name. |
-| `app.version` | The version of this API (`4`). Things marked *(v2)*, *(v3)* or *(v4)* need that version or a newer one. |
+| `app.version` | The version of this API (`5`; `setView3D` and `add3D` need it). Things marked *(v2)*, *(v3)* or *(v4)* need that version or a newer one. |
 
 ### Example: a hotkey and a toast
 

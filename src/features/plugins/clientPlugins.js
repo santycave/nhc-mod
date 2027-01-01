@@ -12,7 +12,7 @@
 
 import { normalizeKeys } from "./keyNames.js";
 
-export const CLIENT_API_VERSION = 4;
+export const CLIENT_API_VERSION = 5;
 
 export const EVENTS = [
   "roomListLoaded", "beforeJoin", "joinFailed", "roomJoined", "roomLeft", "languageChanged",
@@ -61,6 +61,9 @@ const playerAvatars = new Map();
 // Colors plugins give to discs of the current room, drawn only here (app.setDiscColor):
 // discId -> { color, plugin }.
 const discColors = new Map();
+// 3D asked for by plugins (app.setView3D): plugin -> { tilt }; and their scene painters (app.add3D).
+const view3DRequests = new Map();
+const scene3D = new Set();
 // Textures plugins give to discs of the current room (app.setDiscTexture): discId -> entry.
 // { plugin, source, objectUrl }: source is what the renderer reads, { url } or { paint, size }.
 const discTextures = new Map();
@@ -189,6 +192,22 @@ export function getDiscTexture(discId) {
 // The color a plugin gave to a disc of the current room (an integer, -1 for none), or null.
 export function getDiscColor(discId) {
   return discColors.get(discId)?.color ?? null;
+}
+
+// The 3D view plugins ask for (the last one to ask decides), or null for the usual 2D.
+export function getView3D() {
+  return [...view3DRequests.values()].at(-1) ?? null;
+}
+
+export function drawScene3D(frame) {
+  for (const painter of scene3D) {
+    try {
+      painter.draw(frame);
+    } catch (error) {
+      report(painter.plugin, "3D painter failed, removing it", error);
+      scene3D.delete(painter);
+    }
+  }
 }
 
 export function isHudHidden() {
@@ -584,6 +603,25 @@ function createApp(name, getVariables) {
 
     // draw({ ctx, width, height, room, state, toScreen }) runs on every rendered game frame, on a
     // transparent canvas over the field. toScreen(x, y) turns map coordinates into canvas pixels.
+    // Tilts the field on this screen only. { tilt } in degrees (0-45); null goes back to 2D.
+    setView3D(options) {
+      if (options == null) {
+        view3DRequests.delete(name);
+        return;
+      }
+      const tilt = Number(options.tilt ?? 30);
+      if (!(tilt >= 0 && tilt <= 45)) throw new Error("setView3D: tilt must be from 0 to 45");
+      view3DRequests.set(name, { tilt });
+    },
+
+    // draw(scene) runs on every frame while the 3D view is on; see docs/plugins.md.
+    add3D(draw) {
+      if (typeof draw !== "function") throw new Error("add3D: draw must be a function");
+      const painter = { plugin: name, draw };
+      scene3D.add(painter);
+      return track(() => scene3D.delete(painter));
+    },
+
     addOverlay(draw) {
       if (typeof draw !== "function") throw new Error("addOverlay: draw must be a function");
       const overlay = { plugin: name, draw };
@@ -597,6 +635,7 @@ function createApp(name, getVariables) {
     clearPlayerAvatars(name);
     clearDiscColors(name);
     clearDiscTextures(name);
+    view3DRequests.delete(name);
   };
   return { app, dispose };
 }

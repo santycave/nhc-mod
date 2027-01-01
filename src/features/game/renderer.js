@@ -1,3 +1,4 @@
+import { createView3D } from "./view3d.js";
 import { STATS_TOGGLES, defaultHudLayout, hudChatPadding } from "./hudLayout.js";
 import { createFpsCounter, createInputLagMeter } from "./statsBox.js";
 import { createStatsView } from "./statsView.js";
@@ -531,6 +532,7 @@ export default function(API, params){
   };
 
   var scriptElem = null, rendererObj = null, stage = null, stage2 = null, stage3 = null, playerContainer = null, nameContainer = null, haloContainer = null, texture1 = null, texture2 = null, texture3 = null, texture4 = null, texture5 = null, customDiscInfo = [], customJointInfo = [], customSegmentInfo = [], customHaloInfo = null, textInfo = {time: 0,queue: []}, locationIndicatorInfo = {}, chatIndicatorInfo = {}, pauseRect = null, statsView = null, fpsCounter = createFpsCounter(), inputLagMeter = createInputLagMeter(), lastProcessedInputTime = 0, lastRenderTime = null, spf = null, scale = thisRenderer.zoomCoeff, origin = {x: 0, y: 0}, gamePaused = false, framesInFlight = 0, rendererLifecycleToken = 0, renderBlockedByGPU = false, forceImmediateRender = false;
+  var view3d = null; // solo mientras un plugin pide 3D
   var maxFramesInFlight = 2;
 
   function redrawJoint({ gr, dx, dy, color }){
@@ -905,6 +907,7 @@ export default function(API, params){
     if (!gameState)
       return;
 
+    view3d?.dispose(); // stage2 vuelve a stage antes de destruirlo
     if (stage) stage.destroy({ children: true });
     var {physicsState, stadium} = gameState;
     customDiscInfo = [];
@@ -1975,6 +1978,8 @@ export default function(API, params){
   };
 
   this.finalize = function(){
+    view3d?.dispose();
+    view3d = null;
     disposeAllAvatarEntries(); // before the stages: their textures are shared by the discs
     [...paintedEntries.keys()].forEach(disposePaintedEntry);
     if (thisRenderer.room && thisRenderer.room.onPingChange === handleNetPingChange) thisRenderer.room.onPingChange = null;
@@ -2065,6 +2070,13 @@ export default function(API, params){
       return RenderResult.skipped;
     if (!params.paintGame || !rendererObj)
       return RenderResult.skipped;
+    const view = thisRenderer.view3DProvider?.() ?? null;
+    if (!view && view3d) {
+      view3d.dispose();
+      view3d = null;
+      _regenerateNecessaryObjects(); // devuelve cada objeto a su lugar en 2D
+      return RenderResult.skipped;
+    }
     const queue = _getGPUQueue();
     if (queue?.onSubmittedWorkDone && framesInFlight >= maxFramesInFlight) {
       renderBlockedByGPU = true;
@@ -2100,6 +2112,20 @@ export default function(API, params){
     if (extrapolatedRoomState.gameState.pauseGameTickCounter<=0){
       updateText(spf);
       renderText();
+    }
+    if (view) {
+      view3d ??= createView3D(PIXI);
+      view3d.frame({
+        rendererObj, mainStage: stage, stage2,
+        state: extrapolatedRoomState,
+        discInfos: customDiscInfo,
+        arrows: Object.values(locationIndicatorInfo),
+        chats: Object.values(chatIndicatorInfo),
+        width: currentWidth, height: currentHeight, dt: spf,
+        tilt: view.tilt,
+        draw: thisRenderer.scene3DProvider,
+        squarePlayers: thisRenderer.squarePlayers,
+      });
     }
     rendererObj.render({container: stage});
     if (queue?.onSubmittedWorkDone) {
@@ -2393,9 +2419,14 @@ export default function(API, params){
 
   // Map coordinates -> pixels inside the canvas element (CSS px), as drawn in the last frame.
   // Used by plugin overlays (clientPlugins.js) to draw over the field.
-  this.mapToCanvas = function(x, y){
+  this.mapToCanvas = function(x, y, z = 0){
     if (!stage2 || !rendererObj) return null;
-    var p = stage2.toGlobal({x: x, y: y});
+    let p = stage2.toGlobal({x: x, y: y});
+    if (view3d) {
+      const q = view3d.mapToScreen(stage2, x, y, z);
+      if (!q) return null;
+      p = { x: stage.x + q.x, y: stage.y + q.y };
+    }
     var el = params.canvas;
     return { x: p.x * el.clientWidth / rendererObj.screen.width, y: p.y * el.clientHeight / rendererObj.screen.height };
   };
@@ -2409,10 +2440,11 @@ export default function(API, params){
   };
 
   this.onWheel = function(event){
+    const point = view3d?.unproject(event.offsetX, event.offsetY) || { x: event.offsetX, y: event.offsetY };
     if (event.deltaY<0)
-      return thisRenderer.zoomIn(event.offsetX, event.offsetY, thisRenderer.wheelZoomCoeff);
+      return thisRenderer.zoomIn(point.x, point.y, thisRenderer.wheelZoomCoeff);
     else
-      return thisRenderer.zoomOut(event.offsetX, event.offsetY, thisRenderer.wheelZoomCoeff);
+      return thisRenderer.zoomOut(point.x, point.y, thisRenderer.wheelZoomCoeff);
   };
 
   this.setZoom = function(pixelCoordX, pixelCoordY, targetZoom) {

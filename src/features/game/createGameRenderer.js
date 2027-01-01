@@ -2,7 +2,7 @@ import defaultRenderer from './renderer.js';
 import typing from '../../assets/images/typing.png';
 import { loadImage } from "../../utils/loadImage.js";
 import { resolveAvatarUrl } from "../avatar/avatarStore.js";
-import { getDiscColor, getDiscTexture, getPlayerAvatarUrl } from "../plugins/clientPlugins.js";
+import { drawScene3D, getDiscColor, getDiscTexture, getPlayerAvatarUrl, getView3D } from "../plugins/clientPlugins.js";
 import { getFieldSettings } from "./fieldAssets.js";
 import { loadFieldAssets } from "./fieldAssetsLoader.js";
 import { resolveHudLayout } from "./hudLayout.js";
@@ -44,6 +44,9 @@ export async function createGameRenderer(API, canvas, settings, { isCancelled, f
   rendererObj.playerAvatarProvider = getPlayerAvatarUrl;
   // Colors that client plugins give to discs on this screen only (app.setDiscColor).
   rendererObj.discColorProvider = getDiscColor;
+  // 3D that client plugins turn on and draw (app.setView3D, app.add3D).
+  rendererObj.view3DProvider = getView3D;
+  rendererObj.scene3DProvider = drawScene3D;
   rendererObj.discTextureProvider = getDiscTexture;
   rendererObj.setZoom(canvas.width / 2, canvas.height / 2, settings.zoomCoeff);
   return rendererObj;
