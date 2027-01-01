@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { ThemeProvider, useTheme } from './ThemeContext.jsx';
 import { usePlayerData } from '../hooks/usePlayerData.jsx';
 import { DEFAULT_THEME_ID } from './themes.js';
+import '../assets/css/animations.css';
 import { activeCustomCss, setSavedCustomCss } from './customCss.js';
 
 // Applies the saved theme when it changes from outside the theme settings: another profile.
@@ -27,6 +28,12 @@ export default function ThemeInitializer({ children }) {
   useLayoutEffect(() => {
     setSavedCustomCss(activeCustomCss(customCss));
   }, [customCss]);
+  const animations = player?.animations !== false;
+  const animationSpeed = Number(player?.animationSpeed) || 1;
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-animations', animations);
+    document.documentElement.style.setProperty('--animation-speed', animationSpeed);
+  }, [animations, animationSpeed]);
   return (
     <ThemeProvider initialThemeId={themeId}>
       <ThemeFollower themeId={themeId} />

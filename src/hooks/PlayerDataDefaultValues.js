@@ -8,6 +8,9 @@ export default {
     avatar: null,
     language: 'english',
     theme: 'default',
+    // Subtle interface animations (assets/css/animations.css).
+    animations: true,
+    animationSpeed: 1,
     extrapolation: 0,
     // Clips: replays of the last seconds of the room (src/features/clips).
     // enabled: keep them in memory and save one with the hotkey or the in-game button;

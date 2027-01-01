@@ -1185,4 +1185,7 @@ export default {
   "Docked at the bottom": "Altta sabit",
   "This is how your chat looks.": "Sohbetiniz böyle görünür.",
   "Drag it to place it.": "Yerleştirmek için sürükleyin.",
+  "Interface": "Arayüz",
+  "Animations": "Animasyonlar",
+  "Animation speed": "Animasyon hızı",
 };

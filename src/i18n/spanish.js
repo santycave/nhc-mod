@@ -1185,4 +1185,7 @@ export default {
   "Docked at the bottom": "Fijo abajo",
   "This is how your chat looks.": "Así se ve tu chat.",
   "Drag it to place it.": "Arrastralo para ubicarlo.",
+  "Interface": "Interfaz",
+  "Animations": "Animaciones",
+  "Animation speed": "Velocidad de animación",
 };

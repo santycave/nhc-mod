@@ -1,0 +1,33 @@
+/* Subtle interface animations. All of them hang from :root[data-animations], which the setting
+   in Settings → General toggles, and respect the system's "reduce motion". */
+@media (prefers-reduced-motion: no-preference) {
+    :root[data-animations] .dialog,
+    :root[data-animations] .room-view > .container {
+        animation: ui-rise calc(.18s / var(--animation-speed, 1)) ease-out backwards;
+    }
+
+    :root[data-animations] .settings-view .tabcontents > .section,
+    :root[data-animations] .room-search .country-popover {
+        animation: ui-fade calc(.14s / var(--animation-speed, 1)) ease-out backwards;
+    }
+
+    :root[data-animations] :is(.dialog, .room-view > .container, .game-view > .buttons) button {
+        transition: background-color calc(.12s / var(--animation-speed, 1)), border-color calc(.12s / var(--animation-speed, 1)), color calc(.12s / var(--animation-speed, 1)), opacity calc(.12s / var(--animation-speed, 1)), transform calc(.08s / var(--animation-speed, 1));
+    }
+
+    :root[data-animations] :is(.dialog, .room-view > .container, .game-view > .buttons) button:enabled:active {
+        transform: scale(.97);
+    }
+
+    :root[data-animations] .roomlist-view .list tbody tr {
+        transition: background-color calc(.1s / var(--animation-speed, 1)), box-shadow calc(.1s / var(--animation-speed, 1));
+    }
+}
+
+@keyframes ui-rise {
+    from { opacity: 0; transform: translateY(6px); }
+}
+
+@keyframes ui-fade {
+    from { opacity: 0; }
+}
