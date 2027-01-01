@@ -3285,6 +3285,18 @@ th {
     margin: 0
 }
 
+/* A name prompt opened from one of these windows (InputDialog) keeps its buttons in a row:
+   the column rules above, and each window's own, would reach it too. */
+.pick-stadium-view .room-password-view>.dialog .buttons {
+    flex-direction: row;
+    flex: 0 0 auto;
+    margin-left: 0
+}
+
+.pick-stadium-view .room-password-view>.dialog .buttons>:not(:last-child) {
+    margin-bottom: 0
+}
+
 .unsupported-browser-view {
     position: absolute;
     width: 100%;
