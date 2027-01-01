@@ -1,8 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import { useEffect } from "react";
 import NameForm from "./features/player-data/nameForm";
-import RoomList from "./features/rooms/RoomList";
-import CreateRoom from "./features/rooms/CreateRoom";
+import Lobby from "./features/rooms/Lobby";
 import JoinRoom from "./features/rooms/JoinRoom";
 import CreateSandbox from "./features/rooms/CreateSandbox";
 import ReplayPlayer from "./features/replay/ReplayPlayer";
@@ -54,8 +53,8 @@ useEffect(() => {
     <DebugHost />
     <Routes>
       <Route path="/" element={<NameForm />} />
-      <Route path="/RoomList" element={<RoomList />} />
-      <Route path="/CreateRoom" element={<CreateRoom />} />
+      <Route path="/RoomList" element={<Lobby />} />
+      <Route path="/CreateRoom" element={<Lobby />} />
       <Route path="/JoinRoom/:id" element={<JoinRoom />} />
       <Route path="/CreateSandbox" element={<CreateSandbox />} />
       <Route path="/Replay" element={<ReplayPlayer />} />

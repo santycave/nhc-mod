@@ -6,7 +6,8 @@ import Popup from "../../components/Popup.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import ProfilesDialog from "../profiles/ProfilesDialog.jsx";
 import "../../assets/css/profiles.css";
-export default function NameForm() {
+// With onClose it is a modal (Change Nick in the room list); without it, the first screen.
+export default function NameForm({ onClose }) {
   useT();
   const { player, setPlayerField, profiles, profileActions } = usePlayerData();
   const [name, setName] = useState(player.name || '');
@@ -22,7 +23,8 @@ export default function NameForm() {
   const handleSubmit = e => {
     e.preventDefault();
     setPlayerField('name', name);
-    navigate("/RoomList")
+    if (onClose) onClose();
+    else navigate("/RoomList");
   };
 
   const switchProfile = (e) => {
@@ -61,7 +63,14 @@ export default function NameForm() {
             onChange={e => setName(e.target.value)}
           />
         </div>
-        <button data-hook="ok" onClick={handleSubmit}>{t("Ok")}</button>
+        {onClose ? (
+          <div className="confirm-buttons">
+            <button onClick={onClose}>{t("Cancel")}</button>
+            <button data-hook="ok" onClick={handleSubmit}>{t("Ok")}</button>
+          </div>
+        ) : (
+          <button data-hook="ok" onClick={handleSubmit}>{t("Ok")}</button>
+        )}
       </div>
       <Popup
         PopupComponent={showProfiles ? ProfilesDialog : null}

@@ -1,4 +1,5 @@
 import React, { useCallback, useRef } from "react";
+import { useFadeOut } from "../hooks/useFadeOut.js";
 import { useDismissable } from "./layerStack.js";
 
 // Escape (or any request to close) goes through the content's close guard when it set one
@@ -14,9 +15,14 @@ export default React.memo(function Popup({ PopupComponent, popupComponentProps =
     }, [closePopup]);
     useDismissable(requestClose, !!PopupComponent);
 
-    if (!PopupComponent) return <></>;
+    // The closing popup keeps the props it had while open.
+    const propsRef = useRef(popupComponentProps);
+    if (PopupComponent) propsRef.current = popupComponentProps;
+    const [Shown, closing] = useFadeOut(PopupComponent);
+
+    if (!Shown) return <></>;
     return (
-      <div className={classes} style={{
+      <div className={`ui-overlay${closing ? " closing" : ""} ${classes}`} style={{
         position: "fixed",
         top: 0,
         left: 0,
@@ -28,7 +34,7 @@ export default React.memo(function Popup({ PopupComponent, popupComponentProps =
         backgroundColor: "rgba(0, 0, 0, 0.4)",
         zIndex: 1000
       }}>
-        <PopupComponent {...popupComponentProps} onClose={closePopup} setCloseGuard={setCloseGuard} />
+        <Shown {...propsRef.current} onClose={closePopup} setCloseGuard={setCloseGuard} />
       </div>
     );
 })

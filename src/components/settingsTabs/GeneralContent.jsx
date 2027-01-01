@@ -46,8 +46,8 @@ export default function GeneralContent({ setPlayerField }) {
           min={0.25}
           max={3}
           step={0.25}
-          value={animationSpeed ?? 1}
-          defaultValue={1}
+          value={animationSpeed ?? 2}
+          defaultValue={2}
           onChange={setAnimationSpeed}
         />
       )}

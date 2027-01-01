@@ -1,3 +1,4 @@
+import NameForm from "../player-data/nameForm.jsx";
 import { useState, useRef, useEffect, useMemo, memo, useCallback } from "react";
 import PerfectScrollbar from "perfect-scrollbar";
 import { getRooms } from "./rooms.service.js";
@@ -128,7 +129,12 @@ function RoomList() {
   const [popupComponent, setPopupComponent] = useState(null);
   const [popupProps, setPopupProps] = useState({});
   const [confirmClear, setConfirmClear] = useState(false);
-  const navigate = useNavigate();
+  // navigate changes identity on every route change; a stable one keeps the ~1000 rows from
+  // rendering again when "Create room" opens over the list.
+  const routerNavigate = useNavigate();
+  const navigateRef = useRef(routerNavigate);
+  navigateRef.current = routerNavigate;
+  const navigate = useCallback((...args) => navigateRef.current(...args), []);
   const closePopup = useCallback(()=>{
     setPopupComponent(null);
     setPopupProps({});
@@ -307,7 +313,10 @@ function RoomList() {
       });
     }
   }, [player.geo, favoritesStore]);
-  const goToNameForm = useCallback(() => navigate('/'), [navigate]);
+  const goToNameForm = useCallback(() => {
+    setPopupProps({});
+    setPopupComponent(() => NameForm);
+  }, []);
   const handleProfiles = useCallback(() => {
     setPopupProps({});
     setPopupComponent(() => ProfilesDialog);

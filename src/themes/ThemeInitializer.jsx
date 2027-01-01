@@ -29,7 +29,7 @@ export default function ThemeInitializer({ children }) {
     setSavedCustomCss(activeCustomCss(customCss));
   }, [customCss]);
   const animations = player?.animations !== false;
-  const animationSpeed = Number(player?.animationSpeed) || 1;
+  const animationSpeed = Number(player?.animationSpeed) || 2;
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute('data-animations', animations);
     document.documentElement.style.setProperty('--animation-speed', animationSpeed);

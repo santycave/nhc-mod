@@ -48,7 +48,7 @@ function coordinateMessage(error, limit) {
   }
 }
 
-export default function CreateRoom() {
+export default function CreateRoom({ onRoomCreated }) {
   useT();
   const { player, setPlayerField } = usePlayerData();
   const playerRef = useRef(player);
@@ -73,6 +73,9 @@ export default function CreateRoom() {
 
   const { roomRef, loading, error, createRoom } = useRoomCreate();
   const [roomCreated, setRoomCreated] = useState(false);
+  useEffect(() => {
+    if (roomCreated) onRoomCreated?.();
+  }, [roomCreated]);
   const [popup, setPopup] = useState(null);
   // Asking whether to run a script the player has not run before: { onRun }.
   const [confirmScript, setConfirmScript] = useState(null);
@@ -315,7 +318,7 @@ export default function CreateRoom() {
     }
   };
 
-  if (loading) return <div>{t("Connecting...")}</div>;
+  if (loading) return <div className="create-room-view">{t("Connecting...")}</div>;
   if (error) {
     return (
       <div className="create-room-view">
