@@ -1,9 +1,14 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { createContext, useContext, useState, useLayoutEffect, useCallback, useMemo } from 'react';
 import { BUILTIN_THEMES, DEFAULT_THEME_ID } from './themes.js';
 import { expandThemeVariables } from './themeUtils.js';
 import { parseThemeFile, planThemeImport, sanitizeThemeVariables, uniqueThemeId } from './themeIds.js';
 import { backgroundVariables, themeBackground } from './themeBackground.js';
 import defaultBackgroundUrl from '../assets/images/bg.png';
+import themeImageUrl from '../assets/images/bg-default.png';
+import defaultThemeCss from './default.css?raw';
+import { setVideoBackground } from './videoBackground.js';
+import { shapeCss } from './shape.js';
+import { CUSTOM_CSS_STYLE_ID } from './customCss.js';
 
 const ThemeContext = createContext(null);
 
@@ -72,7 +77,7 @@ function saveCustomThemeToDisk(theme) {
     const dir = ensureThemesDir();
     if (!dir) return false;
     const filename = theme.id.replace(/[^a-zA-Z0-9_-]/g, '_') + '.json';
-    const data = { id: theme.id, name: theme.name, variables: theme.variables, background: themeBackground(theme) };
+    const data = { id: theme.id, name: theme.name, variables: theme.variables, background: themeBackground(theme), base: theme.base };
     fs.writeFileSync(path.join(dir, filename), JSON.stringify(data, null, 2), 'utf8');
     return true;
   } catch (e) {
@@ -127,13 +132,33 @@ function blobUrlFor(data) {
 // variables: the theme's colors; background: its page background (themeBackground.js).
 function applyThemeToDOM(variables, background) {
   const root = document.documentElement;
-  const all = { ...variables, ...backgroundVariables(background, { defaultImageUrl: defaultBackgroundUrl, fileUrl: blobUrlFor }) };
+  const bg = themeBackground({ background });
+  setVideoBackground(bg.type === 'video' ? bg.url : '', bg.size);
+  const all = { ...variables, ...backgroundVariables(background, { defaultImageUrl: defaultBackgroundUrl, themeImageUrl, fileUrl: blobUrlFor }) };
   for (const [key, value] of Object.entries(all)) {
     root.style.setProperty(key, value);
   }
 }
 
+const THEME_CSS_STYLE_ID = 'hbclient-theme-css';
+
+// The extra rules of a built-in theme. Before the player's custom CSS, so that one still wins.
+function setThemeCss(css) {
+  let style = document.getElementById(THEME_CSS_STYLE_ID);
+  if (!css) {
+    style?.remove();
+    return;
+  }
+  if (!style) {
+    style = document.createElement('style');
+    style.id = THEME_CSS_STYLE_ID;
+    document.head.insertBefore(style, document.getElementById(CUSTOM_CSS_STYLE_ID));
+  }
+  style.textContent = css;
+}
+
 function applyTheme(theme) {
+  setThemeCss(theme.base === 'default' ? defaultThemeCss : shapeCss(theme.variables));
   const expanded = theme.builtIn ? theme.variables : expandThemeVariables(theme.variables);
   applyThemeToDOM(expanded, themeBackground(theme));
 }
@@ -146,14 +171,13 @@ export function ThemeProvider({ children, initialThemeId }) {
 
   // Build the full map of available themes
   const allThemes = useMemo(() => ({
-    ...BUILTIN_THEMES,
     ...customThemes,
+    ...BUILTIN_THEMES,
   }), [customThemes]);
 
   // Apply theme on mount and when active theme changes
-  useEffect(() => {
-    // Fallback to classic
-    applyTheme(allThemes[activeThemeId] ?? BUILTIN_THEMES.classic);
+  useLayoutEffect(() => {
+    applyTheme(allThemes[activeThemeId] ?? BUILTIN_THEMES[DEFAULT_THEME_ID]);
   }, [activeThemeId, allThemes]);
 
   const switchTheme = useCallback((themeId) => {
@@ -161,7 +185,8 @@ export function ThemeProvider({ children, initialThemeId }) {
   }, []);
 
   // A theme being edited, shown before it is saved. background: its page background.
-  const previewTheme = useCallback((variables, background) => {
+  const previewTheme = useCallback((variables, background, base) => {
+    setThemeCss(base === 'default' ? defaultThemeCss : shapeCss(variables));
     const expanded = expandThemeVariables(variables);
     applyThemeToDOM(expanded, background ?? themeBackground({ variables }));
   }, []);
@@ -180,6 +205,7 @@ export function ThemeProvider({ children, initialThemeId }) {
       builtIn: false,
       variables: theme.variables,
       background: themeBackground(theme),
+      base: theme.base,
     };
     saveCustomThemeToDisk(themeData);
     setCustomThemes(prev => ({ ...prev, [themeData.id]: themeData }));
@@ -204,7 +230,7 @@ export function ThemeProvider({ children, initialThemeId }) {
     const theme = allThemes[themeId];
     if (!theme) return null;
     // The background goes with it, a picture from the computer included.
-    return JSON.stringify({ id: theme.id, name: theme.name, variables: theme.variables, background: themeBackground(theme) }, null, 2);
+    return JSON.stringify({ id: theme.id, name: theme.name, variables: theme.variables, background: themeBackground(theme), base: theme.base }, null, 2);
   }, [allThemes]);
 
   // Never replaces an existing theme: an identical one is reused, anything else is added

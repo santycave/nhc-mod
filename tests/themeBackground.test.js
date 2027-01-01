@@ -13,14 +13,14 @@ import { BUILTIN_THEMES } from '../src/themes/themes.js';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 
-test('built-in themes: Classic tiles the HaxBall picture; the others use only their color', () => {
+test('built-in themes: Classic tiles the HaxBall picture; Default has its own picture', () => {
   const classicBackground = themeBackground(BUILTIN_THEMES.classic);
   assert.deepEqual(classicBackground, { type: 'default', url: '', data: null, size: 'tile' });
   const classicCss = backgroundVariables(classicBackground, { defaultImageUrl: '/assets/bg-123.png' });
   assert.equal(classicCss['--bg-body-size'], 'auto');
   assert.equal(classicCss['--bg-body-repeat'], 'repeat');
-  assert.equal(themeBackground(BUILTIN_THEMES.midnight).type, 'none');
-  assert.equal(themeBackground(BUILTIN_THEMES.emerald).type, 'none');
+  assert.equal(themeBackground(BUILTIN_THEMES.default).type, 'theme');
+  assert.deepEqual(Object.keys(BUILTIN_THEMES), ['default', 'classic']);
   // The picture's URL is only known at runtime (bundled): never a path relative to a CSS file.
   for (const theme of Object.values(BUILTIN_THEMES)) assert.equal(theme.variables['--bg-body-image'], undefined, theme.id);
 });

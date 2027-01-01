@@ -79,3 +79,9 @@ test('only CSS custom properties with safe values are kept', () => {
 test('export file names come from the theme name', () => {
   assert.equal(themeExportFileName({ id: 'my_theme_2', name: 'Night Blue' }), 'night_blue.json');
 });
+
+test('a copy of Default keeps its extra rules through export and import', () => {
+  const file = JSON.stringify({ name: 'Mine', base: 'default', variables: { '--bg-primary': '#111' } });
+  assert.equal(parseThemeFile(file).base, 'default');
+  assert.equal(planThemeImport(parseThemeFile(file), {}).theme.base, 'default');
+});

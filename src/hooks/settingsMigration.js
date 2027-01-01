@@ -15,6 +15,10 @@ const STEPS = [
     renderer.immediateRender = true;
     return { ...data, renderer, discord: { ...(data.discord ?? {}), enabled: true } };
   },
+  // 2: the "Default" theme replaces Classic as the one everybody starts with, and Midnight and
+  // Emerald are gone. A theme of the player's own is kept.
+  (data) =>
+    [undefined, "classic", "midnight", "emerald"].includes(data.theme) ? { ...data, theme: "default" } : data,
 ];
 
 export const SETTINGS_VERSION = STEPS.length;

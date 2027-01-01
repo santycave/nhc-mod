@@ -44,3 +44,12 @@ test("anything that is not settings is returned as it is", () => {
   const list = [1];
   assert.equal(upgradeSettings(list), list);
 });
+
+test("profiles on an old built-in theme move to Default, once", () => {
+  for (const theme of [undefined, "classic", "midnight", "emerald"]) {
+    assert.equal(upgradeSettings({ settingsVersion: 1, theme }).theme, "default");
+  }
+  assert.equal(upgradeSettings({ settingsVersion: 1, theme: "my_theme" }).theme, "my_theme");
+  const back = { settingsVersion: SETTINGS_VERSION, theme: "classic" };
+  assert.equal(upgradeSettings(back), back);
+});

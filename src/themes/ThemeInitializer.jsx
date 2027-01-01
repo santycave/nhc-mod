@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react';
 import { ThemeProvider, useTheme } from './ThemeContext.jsx';
 import { usePlayerData } from '../hooks/usePlayerData.jsx';
+import { DEFAULT_THEME_ID } from './themes.js';
 import { activeCustomCss, setSavedCustomCss } from './customCss.js';
 
 // Applies the saved theme when it changes from outside the theme settings: another profile.
@@ -19,7 +20,7 @@ function ThemeFollower({ themeId }) {
  */
 export default function ThemeInitializer({ children }) {
   const { player } = usePlayerData();
-  const themeId = player?.theme || 'classic';
+  const themeId = player?.theme || DEFAULT_THEME_ID;
   const customCss = player?.customCss;
   // The player's custom CSS: before the first paint, and again whenever it changes (also when the
   // whole player data is replaced, e.g. by another profile).

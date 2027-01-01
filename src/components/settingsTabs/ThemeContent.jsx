@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useTheme } from '../../themes/ThemeContext.jsx';
+import { DEFAULT_THEME_ID } from '../../themes/themes.js';
 import {
   VARIABLE_GROUPS,
   DERIVED_VAR_CONFIG,
@@ -48,6 +49,17 @@ function ColorAlphaControl({ value, onChange }) {
     </div>
   );
 }
+
+const FONTS = [
+  ["Noto Sans", "'Noto Sans', 'Segoe UI', sans-serif"],
+  ["Inter", "'Inter', 'Segoe UI', sans-serif"],
+  ["Roboto", "'Roboto', 'Segoe UI', sans-serif"],
+  ["Poppins", "'Poppins', 'Segoe UI', sans-serif"],
+  ["Open Sans", "'Open Sans', sans-serif"],
+  ["Segoe UI", "'Segoe UI', sans-serif"],
+  ["System", "system-ui, sans-serif"],
+  ["Monospace", "Consolas, monospace"],
+];
 
 function RangeControl({ value, min, max, step, unit, onChange }) {
   const numeric = parseFloat(value) || 0;
@@ -114,6 +126,7 @@ export default function ThemeContent({ setUnsavedGuard }) {
   const [initialEdit, setInitialEdit] = useState(null); // { name, vars, background } when the editor opened
   const [editingCss, setEditingCss] = useState(false);
   const fileInputRef = useRef(null);
+  const baseRef = useRef(undefined); // the edited theme's extra rules ("default" or none)
   const editingRef = useRef(false);
 
   // theme: the theme whose colors and background the editor starts from.
@@ -121,6 +134,7 @@ export default function ThemeContent({ setUnsavedGuard }) {
     // The background has its own controls: the old variable for it is not edited any more.
     const { ['--bg-body-image']: _oldImage, ...vars } = theme.variables;
     const background = themeBackground(theme);
+    baseRef.current = theme.base;
     setEditName(name);
     setEditVars(vars);
     setEditBackground(background);
@@ -156,7 +170,7 @@ export default function ThemeContent({ setUnsavedGuard }) {
   const handleDelete = useCallback(() => {
     if (window.confirm(t("Delete this theme?"))) {
       deleteCustomTheme(activeThemeId);
-      setPlayerField('theme', 'classic');
+      setPlayerField('theme', DEFAULT_THEME_ID);
     }
   }, [deleteCustomTheme, activeThemeId, setPlayerField]);
 
@@ -165,7 +179,7 @@ export default function ThemeContent({ setUnsavedGuard }) {
     setEditVars(prev => {
       const updated = { ...prev, [varKey]: value };
       const expanded = expandThemeVariables(updated);
-      previewTheme(expanded, themeBackground({ background: backgroundRef.current }));
+      previewTheme(expanded, themeBackground({ background: backgroundRef.current }), baseRef.current);
       return updated;
     });
   }, [previewTheme]);
@@ -193,7 +207,7 @@ export default function ThemeContent({ setUnsavedGuard }) {
           delete updated[d.key];
         });
       }
-      previewTheme(expandThemeVariables(updated), themeBackground({ background: backgroundRef.current }));
+      previewTheme(expandThemeVariables(updated), themeBackground({ background: backgroundRef.current }), baseRef.current);
       return updated;
     });
   }, [previewTheme, customDerived]);
@@ -202,13 +216,13 @@ export default function ThemeContent({ setUnsavedGuard }) {
   const handleBackgroundChange = useCallback((background) => {
     backgroundRef.current = background;
     setEditBackground(background);
-    previewTheme(expandThemeVariables(editVars), themeBackground({ background }));
+    previewTheme(expandThemeVariables(editVars), themeBackground({ background }), baseRef.current);
   }, [previewTheme, editVars]);
 
   // ── Save edited theme ──
   const handleSave = useCallback(() => {
     const name = editName.trim() || t("My Theme");
-    const theme = saveCustomTheme({ id: editId, name, variables: editVars, background: themeBackground({ background: editBackground }) });
+    const theme = saveCustomTheme({ id: editId, name, variables: editVars, background: themeBackground({ background: editBackground }), base: baseRef.current });
     switchTheme(theme.id);
     setPlayerField('theme', theme.id);
     editingRef.current = false; // the popup may unmount right after saving: don't revert the preview
@@ -355,7 +369,12 @@ export default function ThemeContent({ setUnsavedGuard }) {
                       borderRadius: 3,
                     }}>
                       <span style={{ fontSize: 13, flex: 1 }}>{t(v.label)}</span>
-                      {isRange ? (
+                      {v.type === 'font' ? (
+                        <select value={currentVal} onChange={e => handleColorChange(v.key, e.target.value)} style={{ width: 140 }}>
+                          {!currentVal && <option value="">{t("Original")}</option>}
+                          {FONTS.map(([label, value]) => <option key={label} value={value}>{label}</option>)}
+                        </select>
+                      ) : isRange ? (
                         <RangeControl
                           value={currentVal || `0${v.unit}`}
                           min={v.min}

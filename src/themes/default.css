@@ -1,0 +1,486 @@
+/* NHCmod's "Default" theme: what goes beyond its colors (those are in themes.js).
+   Added only while that theme is selected (ThemeContext.jsx). */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700;800&display=swap');
+
+:root {
+    --cv-accent: var(--border-accent);
+    --cv-accent-hover: color-mix(in srgb, var(--cv-accent) 85%, white);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Global typography and canvas
+   ───────────────────────────────────────────────────────────── */
+/* The page background goes on body only: a color on html too would leave the theme's picture
+   without the window to be drawn on. */
+body {
+    background-color: var(--bg-body-color) !important;
+}
+
+html,
+body {
+    color: var(--text-primary) !important;
+    font-family: var(--theme-font, 'Noto Sans', 'Segoe UI', sans-serif) !important;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea,
+.dialog,
+.room-view > .container {
+    font-family: var(--theme-font, 'Noto Sans', 'Segoe UI', sans-serif) !important;
+}
+
+::selection {
+    color: var(--text-dark);
+    background: var(--cv-accent);
+}
+
+a,
+a:hover {
+    color: var(--text-link);
+}
+
+/* Keep all panels flat and dark, with a restrained outline and shadow. */
+.dialog,
+.room-view > .container {
+    background-color: var(--bg-primary) !important;
+    border: 1px solid var(--bg-selected);
+    border-radius: var(--theme-radius, 0px) !important;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .48);
+}
+
+.dialog > h1,
+.dialog > div > h1,
+.room-view > .container > h1 {
+    color: var(--text-primary);
+    font-weight: 700;
+    letter-spacing: -.025em;
+    /* No line under the titles: the space alone separates them from what follows */
+    border-bottom: 0 !important;
+    padding-bottom: 0;
+    margin-bottom: 11px !important;
+}
+
+@media (max-height: 500px) {
+    .room-view > .container > h1 {
+        padding-bottom: 0;
+        margin-bottom: 0 !important;
+    }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Buttons and interactive controls
+   ───────────────────────────────────────────────────────────── */
+.dialog button,
+.room-view > .container button,
+.replay-controls-view button,
+.game-view > .buttons button,
+.chatbox-view-contents > .input button,
+.disconnected-view button,
+.connecting-view button {
+    border: 1px solid var(--separator-color) !important;
+    border-radius: var(--theme-radius, 0px) !important;
+    color: var(--text-primary);
+    font-weight: 700;
+    transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+}
+
+.dialog button:hover,
+.room-view > .container button:hover,
+.replay-controls-view button:hover,
+.game-view > .buttons button:hover,
+.chatbox-view-contents > .input button:hover,
+.disconnected-view button:hover,
+.connecting-view button:hover {
+    border-color: var(--scrollbar-thumb-hover) !important;
+}
+
+.dialog button:focus-visible,
+.room-view > .container button:focus-visible,
+.replay-controls-view button:focus-visible,
+.game-view > .buttons button:focus-visible,
+.dialog input:focus-visible,
+.dialog select:focus-visible,
+.dialog textarea:focus-visible {
+    outline: 2px solid var(--cv-accent) !important;
+    outline-offset: 2px;
+}
+
+.dialog button:disabled,
+.room-view > .container button:disabled,
+.replay-controls-view button:disabled,
+.game-view > .buttons button:disabled {
+    opacity: .42;
+    cursor: not-allowed;
+}
+
+/* Main confirmation action: accent-filled, like the selected controls in the reference. */
+.dialog button.confirm-primary {
+    background-color: var(--cv-accent) !important;
+    border-color: var(--cv-accent) !important;
+    color: var(--text-dark) !important;
+    font-weight: 800;
+}
+
+.dialog button.confirm-primary:hover {
+    background-color: var(--cv-accent-hover) !important;
+    border-color: var(--cv-accent-hover) !important;
+    color: var(--text-dark) !important;
+}
+
+/* Active tabs / segmented controls */
+.roomlist-view .roomlist-tabs > button.active,
+.create-room-dialog .create-room-choice button.active,
+.replay-controls-view button.active {
+    background-color: var(--cv-accent) !important;
+    border-color: var(--cv-accent) !important;
+    color: var(--text-dark) !important;
+    box-shadow: none !important;
+}
+
+.dialog.settings-view .settings-nav button.active {
+    background-color: var(--bg-player-hover) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--scrollbar-thumb) !important;
+    box-shadow: inset 3px 0 0 var(--cv-accent) !important;
+}
+
+.dialog.settings-view .settings-nav button:hover {
+    background-color: var(--bg-hover) !important;
+}
+
+.dialog .room-search .filter-btn.active {
+    border-color: var(--cv-accent) !important;
+    color: var(--text-primary) !important;
+}
+
+/* Inputs and selects */
+.dialog input:not([type=range]),
+.room-view > .container input:not([type=range]),
+.dialog select,
+.room-view > .container select,
+.dialog textarea {
+    color: var(--text-primary) !important;
+    background-color: var(--bg-secondary) !important;
+    border: 1px solid var(--separator-color) !important;
+    border-radius: var(--theme-radius, 0px) !important;
+}
+
+.dialog input:not([type=range]):focus,
+.room-view > .container input:not([type=range]):focus,
+.dialog select:focus,
+.room-view > .container select:focus,
+.dialog textarea:focus {
+    border-color: var(--border-input-focus) !important;
+}
+
+.dialog input::placeholder,
+.dialog textarea::placeholder,
+.room-view > .container input::placeholder {
+    color: var(--text-muted) !important;
+}
+
+.dialog .label-input,
+.room-view > .container .label-input {
+    background-color: var(--bg-secondary) !important;
+    border: 1px solid var(--bg-selected);
+    border-radius: var(--theme-radius, 0px) !important;
+}
+
+input[type=range] {
+    accent-color: var(--cv-accent) !important;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Room list, lists and selectable rows
+   ───────────────────────────────────────────────────────────── */
+.roomlist-view > .dialog,
+.room-view.roomlist-view > .container {
+    border-color: var(--bg-selected);
+}
+
+.roomlist-view .list tbody tr:hover,
+.room-view.roomlist-view .list tbody tr:hover {
+    background-color: var(--bg-player-hover) !important;
+}
+
+.roomlist-view .list tbody tr.selected,
+.room-view.roomlist-view .list tbody tr.selected {
+    background-color: color-mix(in srgb, var(--cv-accent) 20%, var(--bg-primary)) !important;
+    box-shadow: inset 2px 0 0 var(--cv-accent);
+}
+
+.roomlist-view .list thead td.sortable:hover,
+.roomlist-view .list thead td.sorted {
+    color: var(--cv-accent) !important;
+}
+
+.room-search .country-popover,
+.room-search .country-list .elem.selected {
+    background-color: var(--autocomplete-bg) !important;
+    border-color: var(--scrollbar-thumb) !important;
+}
+
+.room-search .country-list .elem:hover {
+    background-color: var(--bg-hover) !important;
+}
+
+.roomlist-view .roomlist-tabs > button {
+    border-radius: var(--theme-radius, 0px) !important;
+}
+
+.roomlist-view .roomlist-tabs > button.active {
+    box-shadow: none !important;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Settings, overlays and small panels
+   ───────────────────────────────────────────────────────────── */
+.settings-view .settings-body > .tabcontents {
+    border-left-color: var(--separator-color) !important;
+}
+
+.settings-view .settings-group-title,
+.settings-view .section .settings-group-title {
+    border-bottom-color: var(--separator-color) !important;
+    color: var(--text-primary);
+}
+
+.settings-view .settings-section-header h2 {
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+.roomlist-view > .notice,
+.create-room-dialog .create-room-note,
+.room-search .country-popover,
+.replay-matches-view,
+.dialog .box {
+    background-color: var(--bg-secondary) !important;
+    border-color: var(--separator-color) !important;
+}
+
+/* In-game top bar and replay controls follow the same monochrome palette. */
+.game-view > .buttons {
+    background-color: var(--bg-header) !important;
+    border: 1px solid var(--bg-selected);
+    border-top: 0;
+    border-right: 0;
+    border-bottom-left-radius: var(--theme-radius, 0px) !important;
+}
+
+.chatbox-view-contents > .input input[type=text] {
+    background-color: var(--bg-secondary) !important;
+    border: 1px solid var(--separator-color) !important;
+    border-radius: var(--theme-radius, 0px) !important;
+    font-family: var(--theme-font, 'Noto Sans', 'Segoe UI', sans-serif) !important;
+}
+
+.chatbox-view-contents > .input input[type=text]:focus {
+    border-color: var(--cv-accent) !important;
+}
+
+.replay-controls-view button.active {
+    background-color: var(--cv-accent) !important;
+    color: var(--text-dark) !important;
+}
+
+/* Thin, neutral scrollbars */
+* {
+    scrollbar-color: var(--scrollbar-thumb) var(--bg-odd-row);
+    scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+    background: var(--bg-odd-row);
+}
+
+*::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border: 2px solid var(--bg-odd-row);
+    border-radius: var(--theme-radius, 0px);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Square geometry — unified rule
+   ───────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+    border-radius: var(--theme-radius, 0px) !important;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   In-game scoreboard: the same black, square, bordered panel as the menus,
+   hanging from the top edge, with the timer as a cell of it.
+   ───────────────────────────────────────────────────────────── */
+/* Grouped scoreboard only: the separate-elements HUD keeps its own layout. */
+.game-state-view .bar:not([data-hud-ungrouped]) {
+    min-height: 32px !important;
+    height: 32px !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding: 0 0 0 12px !important;
+    background: var(--bg-game-bar) !important;
+    border: 1px solid var(--bg-selected) !important;
+    border-top-width: 0 !important;
+    border-radius: 0 0 var(--theme-radius, 0px) var(--theme-radius, 0px) !important;
+}
+
+/* Moved away from the top in the HUD editor: closed on all sides. */
+.game-state-view .bar[data-hud-free]:not([data-hud-ungrouped]) {
+    min-height: 33px !important;
+    height: 33px !important;
+    border-top-width: 1px !important;
+    border-radius: var(--theme-radius, 0px) !important;
+}
+
+.game-state-view .bar {
+    color: var(--text-primary) !important;
+    font-family: var(--theme-font, 'Noto Sans', 'Segoe UI', sans-serif) !important;
+    font-size: 15px !important;
+    font-weight: 800 !important;
+    letter-spacing: -.025em !important;
+}
+
+/* No !important on display, so elements hidden in the HUD editor stay hidden. */
+.game-state-view .bar > .scoreboard {
+    display: flex;
+    align-items: center !important;
+    gap: 9px !important;
+    margin: 0 !important;
+    padding: 0 2px !important;
+}
+
+.game-state-view .bar > .scoreboard .teamicon {
+    width: 22px !important;
+    height: 17px !important;
+    border-radius: min(var(--theme-radius, 0px), 4px) !important;
+    box-shadow: none !important;
+}
+
+/* A team's kit (GameStateGUI.jsx): its stripes, in the same square. */
+.game-state-view .bar > .scoreboard .teamicon:is(.red, .blue)[data-kit] {
+    background-image: var(--kit-stripes) !important;
+}
+
+.game-state-view .bar > .scoreboard .teamicon.red {
+    background: var(--team-red) !important;
+}
+
+.game-state-view .bar > .scoreboard .teamicon.blue {
+    background: var(--team-blue) !important;
+}
+
+.game-state-view .bar > .scoreboard .score {
+    width: 22px !important;
+    min-width: 22px !important;
+    text-align: center !important;
+    color: var(--text-primary) !important;
+    font-size: 17px !important;
+    font-weight: 800 !important;
+    font-variant-numeric: tabular-nums !important;
+}
+
+.game-state-view .bar > .scoreboard .\- {
+    color: var(--text-muted) !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    padding: 0 1px !important;
+}
+
+.game-state-view .bar > .game-timer-view {
+    display: flex;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 57px !important;
+    height: 30px !important;
+    box-sizing: border-box !important;
+    padding: 0 9px !important;
+    margin-left: 2px !important;
+    background: var(--bg-secondary) !important;
+    border: 1px solid var(--scrollbar-thumb) !important;
+    border-radius: var(--theme-radius, 0px) !important;
+    color: var(--text-primary) !important;
+    font-family: var(--theme-font, 'Noto Sans', 'Segoe UI', sans-serif) !important;
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    font-variant-numeric: tabular-nums !important;
+    letter-spacing: .015em !important;
+}
+
+.game-state-view .bar > .game-timer-view > .digit {
+    width: 11px !important;
+    color: inherit !important;
+}
+
+.game-state-view .bar > .game-timer-view > .null {
+    color: var(--text-muted) !important;
+}
+
+/* In the grouped bar the timer is a cell behind a divider, not a box inside the box.
+   Before the overtime and time-warning rules, which recolor it. */
+.game-state-view .bar:not([data-hud-ungrouped]) > .game-timer-view {
+    align-self: stretch !important;
+    height: auto !important;
+    min-width: 76px !important;
+    margin-left: 2px !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-left: 1px solid var(--bg-selected) !important;
+    border-radius: 0 0 var(--theme-radius, 0px) 0 !important;
+}
+
+.game-state-view .bar[data-hud-free]:not([data-hud-ungrouped]) > .game-timer-view {
+    border-radius: 0 var(--theme-radius, 0px) var(--theme-radius, 0px) 0 !important;
+}
+
+/* Hide the literal OVERTIME label (and its floating box). The timer signals overtime in red. */
+.game-state-view .bar > .game-timer-view > .overtime,
+.game-state-view .bar > .game-overtime-view {
+    display: none !important;
+}
+
+.game-state-view .bar:has(.overtime.on) > .game-timer-view,
+.game-state-view .bar > .game-timer-view.time-warn {
+    color: var(--text-rec-active) !important;
+    border-color: color-mix(in srgb, var(--text-rec-active) 42%, transparent) !important;
+    background: color-mix(in srgb, var(--text-rec-active) 9%, var(--bg-game-bar)) !important;
+}
+
+.game-state-view .bar:has(.overtime.on) > .game-timer-view > .digit,
+.game-state-view .bar:has(.overtime.on) > .game-timer-view > .null,
+.game-state-view .bar > .game-timer-view.time-warn > .digit,
+.game-state-view .bar > .game-timer-view.time-warn > .null {
+    color: var(--text-rec-active) !important;
+}
+
+/* These are circles, not rounded boxes: kept out of the square rule. */
+.touch-stick-base,
+.touch-stick-knob,
+.touch-stick-hint,
+.touch-kick,
+.replay-stats-view .shot-legend .dot {
+    border-radius: 50% !important;
+}
+
+/* The chosen font everywhere, except code (monospace) and the icon font's own elements. */
+body :not(code, pre, textarea, i, [class*="icon-"]) {
+    font-family: var(--theme-font, 'Noto Sans', 'Segoe UI', sans-serif) !important;
+}

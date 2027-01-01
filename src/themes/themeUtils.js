@@ -218,6 +218,29 @@ export const VARIABLE_GROUPS = [
     ]
   },
   {
+    label: 'Menus and replay',
+    vars: [
+      { key: '--autocomplete-bg', label: 'Suggestions background' },
+      { key: '--autocomplete-hover', label: 'Suggestions hover' },
+      { key: '--autocomplete-selected', label: 'Suggestions selected' },
+      { key: '--overlay-dark', label: 'Dark overlay' },
+      { key: '--timebar-bg', label: 'Replay bar' },
+      { key: '--timebar-progress', label: 'Replay progress' },
+      { key: '--timebar-marker', label: 'Replay marker' },
+      { key: '--slider-track', label: 'Slider track' },
+      { key: '--sound-slider-bar', label: 'Volume bar' },
+      { key: '--sound-slider-bar-hover', label: 'Volume bar hover' },
+      { key: '--text-rec-active', label: 'Recording and time warning' },
+    ]
+  },
+  {
+    label: 'Shape and font',
+    vars: [
+      { key: '--theme-font', label: 'Font', type: 'font' },
+      { key: '--theme-radius', label: 'Corner rounding', type: 'range', min: 0, max: 16, step: 1, unit: 'px' },
+    ]
+  },
+  {
     label: 'Effects',
     vars: [
       { key: '--theme-blur', label: 'Background blur', type: 'range', min: 0, max: 20, step: 1, unit: 'px' },

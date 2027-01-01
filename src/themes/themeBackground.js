@@ -7,7 +7,7 @@
 // It becomes the CSS variables --bg-body-image, --bg-body-size and --bg-body-repeat. Themes saved
 // before had only --bg-body-image in their variables: it is read back as one of the types.
 
-export const BACKGROUND_TYPES = ["default", "none", "url", "file"];
+export const BACKGROUND_TYPES = ["default", "none", "url", "file", "video", "theme"];
 export const BACKGROUND_SIZES = ["cover", "contain", "tile"];
 
 // Pictures from the computer bigger than this are shrunk before they are kept in the theme.
@@ -31,6 +31,11 @@ export function isOnlineImageUrl(value) {
   }
 }
 
+// A video: an http(s) address, or the full path of a video file on this computer.
+export function isVideoSource(value) {
+  return isOnlineImageUrl(value) || (typeof value === "string" && /^([A-Za-z]:[\\/]|\/).*\.(mp4|webm|ogv)$/i.test(value));
+}
+
 // The url("...") of a CSS value, or null.
 function cssUrlOf(value) {
   const match = /^\s*url\(\s*(['"]?)(.*?)\1\s*\)\s*$/i.exec(String(value ?? ""));
@@ -47,6 +52,7 @@ export function themeBackground(theme) {
     const data = isImageDataUrl(raw.data) ? raw.data : null;
     if (raw.type === "url" && !isOnlineImageUrl(url)) return { type: "none", url, data: null, size };
     if (raw.type === "file" && !data) return { type: "none", url: "", data: null, size };
+    if (raw.type === "video") return { type: isVideoSource(url) ? "video" : "none", url, data: null, size };
     return { type: raw.type, url: raw.type === "url" ? url : "", data: raw.type === "file" ? data : null, size };
   }
   const legacy = theme?.variables?.["--bg-body-image"];
@@ -68,10 +74,11 @@ const quote = (url) => `url("${String(url).replace(/["\\\n\r]/g, (c) => encodeUR
 // The CSS variables of a background. defaultImageUrl: HaxBall's picture (bundled, so its URL is
 // only known at runtime); fileUrl(data): a short URL for a picture from the computer (a blob: URL
 // in the app), the data: URL itself when not given.
-export function backgroundVariables(background, { defaultImageUrl, fileUrl = (data) => data } = {}) {
+export function backgroundVariables(background, { defaultImageUrl, themeImageUrl, fileUrl = (data) => data } = {}) {
   const bg = themeBackground({ background });
   let image = "none";
   if (bg.type === "default" && defaultImageUrl) image = quote(defaultImageUrl);
+  else if (bg.type === "theme" && themeImageUrl) image = quote(themeImageUrl);
   else if (bg.type === "url") image = quote(bg.url);
   else if (bg.type === "file") image = quote(fileUrl(bg.data));
   return {

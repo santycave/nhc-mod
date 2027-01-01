@@ -74,7 +74,8 @@ export function parseThemeFile(jsonString) {
   if (!variables) throw new Error('The theme has no colors');
   // Its page background (older files only have --bg-body-image, read the same way).
   const background = themeBackground({ background: data.background, variables });
-  return { id: typeof data.id === 'string' ? data.id : null, name, variables, background };
+  const base = data.base === 'default' ? 'default' : undefined;
+  return { id: typeof data.id === 'string' ? data.id : null, name, variables, background, base };
 }
 
 const canonical = (variables) =>
@@ -84,7 +85,7 @@ const canonical = (variables) =>
 const baseName = (name) => String(name).replace(/ \(\d+\)$/, '').toLowerCase();
 
 export function sameThemeContent(a, b) {
-  return baseName(a.name) === baseName(b.name) && canonical(a.variables) === canonical(b.variables)
+  return baseName(a.name) === baseName(b.name) && canonical(a.variables) === canonical(b.variables) && a.base === b.base
     && sameBackground(themeBackground(a), themeBackground(b));
 }
 
@@ -101,7 +102,7 @@ export function planThemeImport(imported, existingThemes) {
   return {
     status: 'imported',
     renamed: name !== imported.name,
-    theme: { id, name, builtIn: false, variables: imported.variables, background: themeBackground(imported) },
+    theme: { id, name, builtIn: false, variables: imported.variables, background: themeBackground(imported), base: imported.base },
   };
 }
 

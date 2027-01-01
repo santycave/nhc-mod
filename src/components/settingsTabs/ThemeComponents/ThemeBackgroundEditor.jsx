@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { backgroundVariables, isOnlineImageUrl, themeBackground } from "../../../themes/themeBackground.js";
+import { backgroundVariables, isOnlineImageUrl, isVideoSource, themeBackground } from "../../../themes/themeBackground.js";
 import { backgroundFromFile } from "../../../themes/backgroundFile.js";
 import defaultBackgroundUrl from "../../../assets/images/bg.png";
+import themeImageUrl from "../../../assets/images/bg-default.png";
 import { t, useT } from "../../../i18n/index.js";
 
 const selectStyle = {
@@ -29,11 +30,20 @@ export default function ThemeBackgroundEditor({ background, bodyColor, onChange 
   }, [background.url]);
 
   const shown = themeBackground({ background });
-  const preview = backgroundVariables(shown, { defaultImageUrl: defaultBackgroundUrl });
+  const preview = backgroundVariables(shown, { defaultImageUrl: defaultBackgroundUrl, themeImageUrl });
 
   const change = (changes) => {
     setError(null);
     onChange({ ...background, ...changes });
+  };
+  const applyVideo = (value) => {
+    const url = value.trim();
+    if (!url) return;
+    if (!isVideoSource(url)) {
+      setError(t("Use an MP4 or WebM video"));
+      return;
+    }
+    change({ type: "video", url });
   };
   const applyUrl = () => {
     const url = urlText.trim();
@@ -67,10 +77,12 @@ export default function ThemeBackgroundEditor({ background, bodyColor, onChange 
       <div className="option-row">
         <span style={{ flex: 1 }}>{t("Background picture")}</span>
         <select value={background.type} onChange={(e) => change({ type: e.target.value })} style={selectStyle} data-hook="bg-type">
+          <option value="theme">{t("Default theme's picture")}</option>
           <option value="default">{t("HaxBall's picture")}</option>
           <option value="none">{t("None (only the color)")}</option>
           <option value="url">{t("Online picture (URL)")}</option>
           <option value="file">{t("Picture from your computer")}</option>
+          <option value="video">{t("Video")}</option>
         </select>
       </div>
       {background.type === "url" && (
@@ -88,6 +100,33 @@ export default function ThemeBackgroundEditor({ background, bodyColor, onChange 
             }}
           />
           <button type="button" onClick={applyUrl}>{t("Apply")}</button>
+        </div>
+      )}
+      {background.type === "video" && (
+        <div className="option-row theme-bg-url">
+          <input
+            type="text"
+            value={urlText}
+            placeholder="https://…/video.mp4"
+            spellCheck={false}
+            onChange={(ev) => setUrlText(ev.target.value)}
+            onBlur={() => applyVideo(urlText)}
+            onKeyDown={(ev) => {
+              ev.stopPropagation();
+              if (ev.key === "Enter") applyVideo(urlText);
+            }}
+          />
+          {window.require && (
+            <div className="file-btn">
+              <label htmlFor="theme-bg-video">{t("Choose video")}</label>
+              <input id="theme-bg-video" type="file" accept="video/mp4,video/webm,video/ogg" onChange={(ev) => {
+                const path = ev.target.files?.[0]?.path;
+                ev.target.value = "";
+                if (path) applyVideo(path);
+                else setError(t("Use an MP4 or WebM video"));
+              }} />
+            </div>
+          )}
         </div>
       )}
       {background.type === "file" && (

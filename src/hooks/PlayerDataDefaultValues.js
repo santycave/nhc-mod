@@ -1,13 +1,13 @@
 export default {
     // Which one-time updates of older settings this profile already had (settingsMigration.js):
     // a new profile starts with the current defaults, so with all of them.
-    settingsVersion: 1,
+    settingsVersion: 2,
     name: null,
     authKey: null,
     geo: null,
     avatar: null,
     language: 'english',
-    theme: 'classic',
+    theme: 'default',
     extrapolation: 0,
     // Clips: replays of the last seconds of the room (src/features/clips).
     // enabled: keep them in memory and save one with the hotkey or the in-game button;
